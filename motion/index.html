@@ -1225,6 +1225,9 @@ function reportText() {
     if (ka || km) lv.push(`режимы: ${kss.length - ka - km} сам, ${ka} с помощью, ${km} зеркало`);
     lines.push(`Кисть за 7 дней: ${kss.length} ${plural(kss.length, 'раунд', 'раунда', 'раундов')}, ${mvTxt(kss.reduce((a, s) => a + s.reps, 0))}${lv.length ? '. ' + lv.join('; ') : ''}`);
   }
+  const HSTAGE = { trace: 'почти нет движений, только следы', grip: 'сжатие есть, разгибания пальцев нет', fingers: 'есть разгибание пальцев', raised: 'кисть держится на весу' };
+  if (p.handStage && HSTAGE[p.handStage]) lines.push(`Этап кисти: ${HSTAGE[p.handStage]}`);
+  if (p.goal && p.goal.t) lines.push(`Цель курса (кисть): ${p.goal.t}`);
   const last = (p.sessions || [])[0]; if (last && last.hint !== 'good') lines.push(`Главная подсказка по технике: ${HINTS[last.hint]}`);
   lines.push('', 'Данные прототипа TURA Motion. Не медицинское изделие: решения принимает врач.');
   return lines.join('\n');

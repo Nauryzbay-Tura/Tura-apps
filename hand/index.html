@@ -196,6 +196,47 @@ input[type="text"],input[type="number"],input[type="date"],select{border:1px sol
 .g-check b{font-size:14px}
 .g-check .ok{color:var(--good)} .g-check .no{color:var(--crit)}
 .g-check .msg{color:var(--ink);font-weight:600}
+.pill.good{background:rgba(27,118,80,.9);border-color:transparent}
+.linkish{border:0;background:none;padding:0;text-align:left;color:var(--accent);font-weight:600;font-size:14px;min-height:32px}
+.today{display:grid;grid-template-columns:auto 1fr;gap:12px 16px;align-items:center}
+.ring{width:96px;height:96px;position:relative;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg);display:block}
+.ring .n{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:28px;line-height:1}
+.ring .n small{font-family:var(--font-body);font-weight:500;font-size:12px;color:var(--muted);margin-top:4px}
+.plan{display:grid;gap:6px}
+.plan-i{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;font-size:15px;font-weight:600}
+.plan-i.done{color:var(--muted)}
+.pic{width:30px;height:30px;display:grid;place-items:center}
+.pic svg{width:28px;height:28px}
+.garden svg{width:100%;height:auto;display:block}
+.garden .grow{transform-box:fill-box;transform-origin:50% 100%;animation:grow 1.8s ease-out both}
+.garden .fly{animation:fly 3s ease-in-out infinite alternate}
+@keyframes grow{from{transform:scale(.15);opacity:.2}to{transform:scale(1);opacity:1}}
+@keyframes fly{from{transform:translate(0,0)}to{transform:translate(8px,-5px)}}
+.sess-bar{display:grid;gap:6px}
+.sess-dots{display:flex;gap:6px}
+.sess-dots i{flex:1;height:6px;border-radius:3px;background:var(--surface-2)}
+.sess-dots i.on{background:var(--accent)} .sess-dots i.done{background:var(--good)}
+.assist-tip{border-left:4px solid var(--good);background:var(--good-soft);border-radius:0 12px 12px 0;padding:10px 14px;font-size:15px}
+.breath-wrap{display:grid;place-items:center;padding:6px 0;min-height:140px}
+.breath-c{width:130px;height:130px;border-radius:50%;border:3px solid var(--good);background:radial-gradient(circle,var(--good-soft) 0%,transparent 72%);transform:scale(.55);transition:transform 6s ease-in-out}
+.breath-c.in{transform:scale(1);transition-duration:4s}
+.breath-t{text-align:center;font-family:var(--font-display);font-size:18px}
+.det summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:44px;display:flex;align-items:center;gap:10px}
+.det summary svg{width:26px;height:26px}
+.det p{padding:0 0 8px}
+.skill{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center;background:var(--surface-2);border-radius:12px;padding:10px 12px}
+.skill:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sk-t{display:grid;gap:4px}
+.rules{margin:0;padding-left:20px;display:grid;gap:8px;font-size:15px}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;height:130px}
+.bars .b{display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:2px;min-width:0}
+.bars .col{width:100%;display:flex;align-items:flex-end;justify-content:center}
+.bars i{display:block;width:70%;background:var(--accent);border-radius:6px 6px 2px 2px}
+.bars .t i{background:var(--good)}
+.bars span{font-size:11.5px;font-weight:600;min-height:16px}
+.bars small{font-size:11.5px;color:var(--muted)}
+.list-h{margin:6px 2px 0}
 @media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
 </style>
 </head>
@@ -203,15 +244,19 @@ input[type="text"],input[type="number"],input[type="date"],select{border:1px sol
 <header class="top">
   <button class="brand" id="brand" type="button" aria-label="На главную">TURA <span>Кисть</span></button>
   <div class="spacer"></div>
-  <button class="icon-btn" id="voice-btn" type="button" aria-pressed="true" title="Голосовые подсказки">Голос: вкл</button>
+  <button class="icon-btn" id="voice-btn" type="button" aria-pressed="true" title="Голосовые подсказки">Голос</button>
+  <button class="icon-btn" id="sound-btn" type="button" aria-pressed="true" title="Музыка и звуки игр">Звук</button>
 </header>
 
 <main>
 <!-- Главная -->
 <section id="v-home" class="view on" aria-labelledby="h-home">
   <h1 id="h-home" style="position:absolute;left:-9999px">TURA Кисть</h1>
+  <div class="card" id="today-card"></div>
+  <div class="card tight" id="garden-card"></div>
+  <button class="mode" type="button" data-go="family"><span class="ic">С</span><span class="t">Для семьи</span><span class="go">›</span><span class="d">Цель курса, прогресс за неделю и как помогать в режиме «С помощью»</span></button>
   <div class="card" id="patient-card"></div>
-  <div class="stat-row" id="today-stats"></div>
+  <h2 class="list-h">Все игры по отдельности</h2>
   <div class="list" id="games-list"></div>
   <div class="card tight">
     <h2>Последние раунды</h2>
@@ -228,6 +273,7 @@ input[type="text"],input[type="number"],input[type="date"],select{border:1px sol
 <!-- Игра -->
 <section id="v-game" class="view" aria-labelledby="h-game">
   <button class="btn ghost back" type="button" data-go="home">‹ Игры кисти</button>
+  <div class="sess-bar" id="g-sess" hidden><div class="sess-dots" id="g-sess-dots"></div><span class="small muted" id="g-sess-t"></span></div>
   <div class="head"><h1 id="h-game"></h1><p class="small" id="game-goal" style="font-weight:600"></p><p class="muted small" id="game-how"></p></div>
   <div class="stack" id="game-intro">
     <div class="setup" id="g-setup"></div>
@@ -259,10 +305,20 @@ input[type="text"],input[type="number"],input[type="date"],select{border:1px sol
     <div class="live-cue" id="g-cue" style="right:12px"></div>
     <div class="g-banner" id="g-banner" role="status" hidden></div>
   </div>
+  <div class="assist-tip" id="g-assist" hidden></div>
   <div class="g-check" id="g-check" role="status" hidden></div>
   <button class="btn ghost" type="button" id="g-flip" hidden>Для инструктора: рука определилась неверно — поменять</button>
   <div class="row" id="game-controls" hidden><button class="btn secondary" style="flex:1" type="button" id="g-pause">Пауза</button><button class="btn secondary" style="flex:1" type="button" id="g-stop">Завершить</button></div>
   <div class="card result" id="game-result" hidden></div>
+</section>
+
+<!-- Для семьи -->
+<section id="v-family" class="view" aria-labelledby="h-family">
+  <button class="btn ghost back" type="button" data-go="home">‹ На главную</button>
+  <div class="head"><h1 id="h-family">Для семьи</h1><p class="muted small">К чему идём, как идут дела и как помогать на занятии</p></div>
+  <div class="card" id="fam-goal"></div>
+  <div class="card" id="fam-progress"></div>
+  <div class="card" id="fam-help"></div>
 </section>
 </main>
 
@@ -383,10 +439,10 @@ const HINTS = {
   relax: 'После каждого сжатия расслабляйте кисть: так легче следующее движение и меньше спастика.',
   small: 'Движение пока маленькое, это нормально. Важна каждая попытка: повторяйте каждый день.',
   restmove: 'В паузах рука лежит спокойно: двигайтесь только по команде «Пробуйте».',
-  easy: 'Двигайтесь плавно и до конца. Игра сама снизила уровень.',
+  easy: 'Двигайтесь плавно и до конца. Игра подстроила цель под вас.',
   good: 'Хорошая игра: движения полные и чистые. Продолжайте.'
 };
-const FLAG_NAMES = { open: 'неполное раскрытие кисти', close: 'слабое сжатие', fist: 'щипок всей кистью', mass: 'двигаются соседние пальцы', lift: 'поднимались другие пальцы', relax: 'долгое расслабление', small: 'малая амплитуда', restmove: 'движения в паузах', easy: 'много промахов' };
+const FLAG_NAMES = { open: 'неполное раскрытие кисти', close: 'слабое сжатие', fist: 'щипок всей кистью', mass: 'двигаются соседние пальцы', lift: 'поднимались другие пальцы', relax: 'долгое расслабление', small: 'малая амплитуда', restmove: 'движения в паузах', easy: 'цель подстроена' };
 const SETUP = {
   palm: `<h3>Как поставить камеру</h3>
 <svg viewBox="0 0 320 150" role="img" aria-label="Сбоку: планшет на подставке, локоть на столе, кисть поднята ладонью к экрану">
@@ -435,20 +491,25 @@ function starsFor(reps, acc, comp) { if (reps < 3) return reps > 0 ? 1 : 0; retu
 
 // ================== Навигация ==================
 function show(view) {
-  if (view !== 'game' && GE.running) stopGame();
+  if (view !== 'game') { if (GE.running) stopGame(); endSession(); stopAmbient(); }
   $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
   if (view === 'home') renderHome();
+  if (view === 'family') renderFamily();
   window.scrollTo(0, 0);
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) show(g.dataset.go); });
 $('#brand').addEventListener('click', () => show('home'));
 
 // ================== Голос и звук ==================
-let voiceOn = true, audioCtx = null, noiseBuf = null;
-$('#voice-btn').addEventListener('click', e => { voiceOn = !voiceOn; e.currentTarget.setAttribute('aria-pressed', voiceOn); e.currentTarget.textContent = voiceOn ? 'Голос: вкл' : 'Голос: выкл'; if (!voiceOn) try { speechSynthesis.cancel(); } catch (x) { } });
+let voiceOn = true, soundOn = true, audioCtx = null, noiseBuf = null;
+try { voiceOn = localStorage.getItem('tura-hand-voice') !== '0'; soundOn = localStorage.getItem('tura-hand-sound') !== '0'; } catch (e) { }
+const btnState = (b, on, name) => { b.setAttribute('aria-pressed', on); b.textContent = name; b.title = `${name}: ${on ? 'включено' : 'выключено'}`; b.style.textDecoration = on ? '' : 'line-through'; };
+btnState($('#voice-btn'), voiceOn, 'Голос'); btnState($('#sound-btn'), soundOn, 'Звук');
+$('#voice-btn').addEventListener('click', e => { voiceOn = !voiceOn; btnState(e.currentTarget, voiceOn, 'Голос'); try { localStorage.setItem('tura-hand-voice', voiceOn ? '1' : '0'); } catch (x) { } if (!voiceOn) try { speechSynthesis.cancel(); } catch (x) { } });
+$('#sound-btn').addEventListener('click', e => { soundOn = !soundOn; btnState(e.currentTarget, soundOn, 'Звук'); try { localStorage.setItem('tura-hand-sound', soundOn ? '1' : '0'); } catch (x) { } if (!soundOn) stopAmbient(); else if (GE.running && GE.phase === 'play') startAmbient(); });
 function say(text) { if (!voiceOn) return; try { const u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU'; u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { } }
 function sfx(type, arg) {
-  if (!voiceOn) return;
+  if (!soundOn) return;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const ac = audioCtx, t = ac.currentTime, out = ac.createGain(); out.gain.value = 0.09; out.connect(ac.destination);
@@ -461,9 +522,9 @@ function sfx(type, arg) {
     if (type === 'grab') { tone(330, 220, 0.1, 'triangle', 0, 0.6); noise(0.06, 900, 0, 0.6); }
     else if (type === 'place') { tone(523, 523, 0.1, 'triangle', 0, 0.7); tone(784, 784, 0.18, 'triangle', 0.08, 0.7); }
     else if (type === 'thud') tone(170, 70, 0.18, 'sine', 0, 1);
-    else if (type === 'miss') tone(320, 170, 0.22, 'triangle', 0, 0.45);
     else if (type === 'pick') { tone(880, 1320, 0.08, 'sine', 0, 0.6); tone(1320, 1320, 0.08, 'sine', 0.06, 0.4); }
-    else if (type === 'squash') { noise(0.14, 400, 0, 1.2); tone(200, 90, 0.16, 'sine', 0, 0.6); }
+    else if (type === 'squash') tone(300, 240, 0.14, 'sine', 0, 0.35);
+    else if (type === 'chime') { const f = [523.25, 587.33, 659.25, 783.99, 880][clamp(arg | 0, 0, 4)]; tone(f, f, 0.7, 'sine', 0, 0.35); tone(f * 2, f * 2, 0.35, 'sine', 0.01, 0.08); }
     else if (type === 'note') { const f = [523.25, 659.25, 783.99, 1046.5][arg] || 523.25; tone(f, f, 0.5, 'triangle', 0, 0.9); tone(f * 2, f * 2, 0.25, 'sine', 0, 0.2); }
     else if (type === 'level') [523, 659, 784, 1046].forEach((f, i) => tone(f, f, 0.16, 'triangle', i * 0.09, 0.6));
   } catch (e) { }
@@ -617,7 +678,7 @@ function idlePose(extra) { return Object.assign({ x: 0.5, y: 0.62, L: HAND_L, si
 const GE = { id: null, src: null, running: false, paused: false, raf: 0, tPrev: 0, time: 0, dur: 60, gain: 1.5, phase: 'calib', phaseT: 0, game: null, inp: null, ema: null, ref: null, R: null, tipX: null, calBuf: [], parts: [], ptr: { x: null, y: null, down: false, mouse: false }, aspect: 0.75, mirror: false, stream: null, speed: 1, missingT: 0, missBanner: false, lastCue: {}, clock: 0, tok: 0, lastVT: -1, lastRes: null, wrongT: 0, view: null, chk: null, RE: null, RT: null, RTSD: null, RESD: null, votes: [], hist: [], lastWrist: null, viewOff: 1 };
 const gcv = $('#gcanvas'), gx = gcv.getContext('2d');
 const gvideo = document.createElement('video'); gvideo.muted = true; gvideo.playsInline = true; gvideo.setAttribute('playsinline', '');
-window.__tura = { GE, ensureModel, store: () => store, sideOf: (...a) => sideOf(...a), buildHand: (...a) => buildHand(...a) };
+window.__tura = { GE, ensureModel, store: () => store, sideOf: (...a) => sideOf(...a), buildHand: (...a) => buildHand(...a), SS: () => SS, sessAfterGame: (...a) => sessAfterGame(...a), kMoves: (...a) => kMoves(...a), goalFor: (...a) => goalFor(...a), todayPlan: (...a) => todayPlan(...a), gardenInfo: (...a) => gardenInfo(...a), familyText: (...a) => familyText(...a) };
 function sayCue(key, text, gap = 6) { const now = performance.now(); if (now - (GE.lastCue[key] || -1e9) < gap * 1000) return; GE.lastCue[key] = now; say(text); }
 let bannerTimer = 0;
 function banner(text, sticky, secs = 1.6) { const b = $('#g-banner'); if (b.textContent !== text) b.textContent = text; b.hidden = false; clearTimeout(bannerTimer); if (!sticky) bannerTimer = setTimeout(() => { b.hidden = true; }, secs * 1000 / (GE.speed || 1)); }
@@ -709,7 +770,7 @@ class ApplesGame {
   }
   levelLabel() { return `Ур. ${this.level}`; }
   get basket() { const A = GE.aspect; return { x: A / 2, y: 0.86, w: Math.min(0.36, A * 0.45), h: 0.12 }; }
-  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level === o) return; banner(this.level > o ? `Уровень ${this.level}` : `Уровень ${this.level}: чуть проще`, false, 1.4); sfx(this.level > o ? 'level' : 'miss'); }
+  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level === o) return; if (this.level > o) { banner(`Уровень ${this.level}`, false, 1.4); sfx('level'); } }
   outcome(v) { this.win.push(v); if (this.win.length >= 6) { const r = this.win.reduce((a, b) => a + b) / this.win.length; if (r >= 0.8) this.setLevel(this.level + 1); else if (r <= 0.4) this.setLevel(this.level - 1); this.win = []; } }
   newTree() {
     const A = GE.aspect, L = this.level, yTop = Math.max(0.17, 0.5 - 0.06 * (L - 1)), xs = Math.min(A / 2 - 0.08, 0.1 + 0.05 * (L - 1));
@@ -744,7 +805,7 @@ class ApplesGame {
         if (this.hoverT > 6) {
           this.closeFails++; this.outcome(0);
           this.closeT = Math.min(this.openT - 0.12, Math.max(this.closeT + 0.04, this.minHover + 0.03));
-          this.hoverT = 0; this.minHover = 1; banner('Сжатие стало легче', false, 1.4);
+          this.hoverT = 0; this.minHover = 1; banner('Цель стала ближе', false, 1.4);
         }
         this.cue = !this.armed ? 'Сначала раскройте кисть' : 'Сожмите кулак';
         if (this.armed) sayCue('close', 'Сожмите кулак', 7);
@@ -761,7 +822,7 @@ class ApplesGame {
           floatText(a.x, B.y - 0.12, '+' + pts, '#FFFFFF', 0.05); burst(a.x, B.y - 0.04, ['#FFD24A', '#E8453C', '#FFFFFF'], 12, 0.5, 0.01); sfx('place');
           this.openT = Math.max(this.openT, Math.min(0.95, this.openT + 0.015, this.bestOpen + 0.05)); this.closeT = Math.min(this.closeT, Math.max(0.05, this.closeT - 0.01, this.bestClose + 0.05)); this.outcome(1);
           if (this.hits % 4 === 0) say('Отлично');
-        } else { a.state = 'fall'; a.vy = 0; this.drops++; this.outcome(0); floatText(a.x, a.y - 0.06, 'мимо корзины', 'rgba(255,255,255,.85)', 0.032); sfx('miss'); }
+        } else { a.state = 'fall'; a.vy = 0; this.drops++; this.outcome(0); floatText(a.x, a.y - 0.06, 'ещё чуть-чуть', 'rgba(255,255,255,.85)', 0.032); }
         this.cue = ''; return;
       }
       if (inB) {
@@ -771,7 +832,7 @@ class ApplesGame {
         if (this.basketT > 6) {
           this.openFails++; this.outcome(0);
           this.openT = Math.max(this.closeT + 0.12, Math.min(this.openT - 0.04, this.maxInB - 0.02));
-          this.basketT = 0; this.maxInB = 0; banner('Раскрытие стало легче', false, 1.4);
+          this.basketT = 0; this.maxInB = 0; banner('Цель стала ближе', false, 1.4);
         }
       } else { this.basketT = 0; this.cue = ''; }
     }
@@ -833,7 +894,7 @@ class ApplesGame {
   result() {
     const att = this.hits + this.drops + this.openFails + this.closeFails, acc = att ? this.hits / att : 0, comp = (this.hits + this.openFails) ? this.openFails / (this.hits + this.openFails) : 0;
     const hint = this.openFails >= Math.max(1, this.hits / 3) ? 'open' : this.closeFails >= Math.max(1, this.hits / 3) ? 'close' : acc < 0.5 && att >= 4 ? 'easy' : 'good';
-    const extra = [['Мимо корзины', String(this.drops)], ['Лучшее раскрытие кисти', this.bestOpen ? Math.round(Math.min(1, this.bestOpen) * 100) + '%' : '—'], ['Среднее раскрытие при броске', this.peaks.length ? Math.round(Math.min(1, median(this.peaks)) * 100) + '%' : '—'], ['Цель раскрытия', `${Math.round(this.o0 * 100)}% → ${Math.round(this.openT * 100)}%`], ['Уровень', `${this.lv0} → ${this.level}`]];
+    const extra = [['Яблок не донесли', String(this.drops)], ['Лучшее раскрытие кисти', this.bestOpen ? Math.round(Math.min(1, this.bestOpen) * 100) + '%' : '—'], ['Среднее раскрытие при броске', this.peaks.length ? Math.round(Math.min(1, median(this.peaks)) * 100) + '%' : '—'], ['Цель раскрытия', `${Math.round(this.o0 * 100)}% → ${Math.round(this.openT * 100)}%`], ['Уровень', `${this.lv0} → ${this.level}`]];
     return { id: 'apples', score: this.score, reps: this.hits, misses: this.drops, hint, stars: starsFor(this.hits, acc, comp), extra, save: { level: this.level, openT: +this.openT.toFixed(3), closeT: +this.closeT.toFixed(3) }, bestOpen: Math.round(Math.min(1, this.bestOpen) * 100) };
   }
 }
@@ -860,7 +921,7 @@ class BerriesGame {
   }
   levelLabel() { return `Ур. ${this.level}`; }
   fingersFor() { return this.level <= 2 ? [0] : this.level === 3 ? [0, 1] : this.level === 4 ? [0, 1, 2] : [0, 1, 2, 3]; }
-  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level === o) return; banner(this.level > o ? `Уровень ${this.level}` : `Уровень ${this.level}: чуть проще`, false, 1.4); sfx(this.level > o ? 'level' : 'miss'); }
+  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level === o) return; if (this.level > o) { banner(`Уровень ${this.level}`, false, 1.4); sfx('level'); } }
   outcome(v) { this.win.push(v); if (this.win.length >= 6) { const r = this.win.reduce((a, b) => a + b) / this.win.length; if (r >= 0.8) this.setLevel(this.level + 1); else if (r <= 0.4) this.setLevel(this.level - 1); this.win = []; } }
   newWave(silent) {
     const fs = this.fingersFor(); this.fi = (this.fi + 1) % fs.length; this.finger = fs[this.fi]; this.waveLeft = 4;
@@ -881,7 +942,7 @@ class BerriesGame {
     for (const b of this.berries) {
       b.t += dt;
       if (b.state === 'fly') { b.u += dt / 0.45; b.x = lerp(b.sx, this.bowl.x + b.ox, ease(b.u)); b.y = lerp(b.sy, this.bowl.y - 0.03, ease(b.u)) - Math.sin(Math.PI * clamp(b.u, 0, 1)) * 0.12; if (b.u >= 1) b.state = 'bowl'; }
-      if (b.state === 'live' && b.t > b.life) { b.state = 'fade'; this.misses++; this.outcome(0); floatText(b.x, b.y - 0.07, 'упала', 'rgba(255,255,255,.8)', 0.032); sfx('miss'); }
+      if (b.state === 'live' && b.t > b.life) { b.state = 'fade'; this.misses++; this.outcome(0);  }
     }
     this.berries = this.berries.filter(b => !(b.state === 'fade' && b.t > b.life + 0.6) && !(b.state === 'squash' && b.t > 0.8) && !(b.state === 'fade' && b.ft > 0.5));
     this.berries.forEach(b => { if (b.state === 'fade') b.ft = (b.ft || 0) + dt; });
@@ -897,7 +958,7 @@ class BerriesGame {
       const fistLim = this.level >= 4 ? 0.4 : 0.25;
       if (!inp.touch && this.level >= 2 && inp.g < fistLim) {
         over.state = 'squash'; over.t = 0; this.squashed++; this.outcome(0); sfx('squash');
-        floatText(over.x, over.y - 0.07, 'помялась', '#FFB3A8', 0.034); this.cue = 'Кончиками пальцев, не кулаком'; sayCue('fist', 'Берите кончиками пальцев', 6); return;
+        floatText(over.x, over.y - 0.07, 'кончиками', '#FFE38A', 0.034); this.cue = 'Кончиками пальцев, не кулаком'; sayCue('fist', 'Берите кончиками пальцев', 6); return;
       }
       over.state = 'fly'; over.u = 0; over.sx = over.x; over.sy = over.y; over.ox = rnd(-0.06, 0.06);
       const pts = 10 + 2 * this.level; this.score += pts; this.hits++; this.byF[k]++; this.outcome(1);
@@ -954,7 +1015,7 @@ class BerriesGame {
     const att = this.hits + this.misses + this.squashed, acc = att ? this.hits / att : 0, comp = (this.hits + this.squashed) ? this.squashed / (this.hits + this.squashed) : 0;
     const hint = comp > 0.25 ? 'fist' : acc < 0.5 && att >= 4 ? 'easy' : 'good';
     const used = this.byF.map((n, i) => n ? `${FINGERS[i].short} ${n}` : '').filter(Boolean).join(', ');
-    const extra = [['Упали', String(this.misses)], ['Помяты всей кистью', String(this.squashed)], ['Щипки по пальцам', used || '—'], ['Порог щипка', `${Math.round(this.p0 * 100)} → ${Math.round(this.pinchT * 100)}% ладони`], ['Уровень', `${this.lv0} → ${this.level}`]];
+    const extra = [['Ягод не успели взять', String(this.misses)], ['Взяты всей кистью', String(this.squashed)], ['Щипки по пальцам', used || '—'], ['Порог щипка', `${Math.round(this.p0 * 100)} → ${Math.round(this.pinchT * 100)}% ладони`], ['Уровень', `${this.lv0} → ${this.level}`]];
     return { id: 'berries', score: this.score, reps: this.hits, misses: this.misses, hint, stars: starsFor(this.hits, acc, comp), extra, save: { level: this.level, pinchT: +this.pinchT.toFixed(3) } };
   }
 }
@@ -986,7 +1047,7 @@ class PianoGame {
   laneX(k) { const G = this.laneGeo(), i = G.ln.indexOf(k); return i < 0 ? null : G.x0 + G.w * (i + 0.5); }
   laneAt(x) { const G = this.laneGeo(), i = Math.floor((x - G.x0) / G.w); return i >= 0 && i < G.ln.length ? G.ln[i] : null; }
   onCalibrated() { if (GE.tipX) this.order = [0, 1, 2, 3].sort((a, b) => GE.tipX[a] - GE.tipX[b]); }
-  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level === o) return; banner(this.level > o ? `Уровень ${this.level}` : `Уровень ${this.level}: чуть проще`, false, 1.4); sfx(this.level > o ? 'level' : 'miss'); }
+  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level === o) return; if (this.level > o) { banner(`Уровень ${this.level}`, false, 1.4); sfx('level'); } }
   outcome(v) { this.win.push(v); if (this.win.length >= 8) { const r = this.win.reduce((a, b) => a + b) / this.win.length; if (r >= 0.8) this.setLevel(this.level + 1); else if (r <= 0.4) this.setLevel(this.level - 1); this.win = []; } }
   update(dt, inp) {
     const L = this.L, act = this.active();
@@ -1007,7 +1068,7 @@ class PianoGame {
       n.t += dt;
       if (n.state === 'live' && n.t > n.fall + L.win) {
         n.state = 'miss'; this.misses++; this.byF[n.k].miss++; this.T[n.k] = Math.max(12, this.T[n.k] - 4); this.outcome(0);
-        const x = this.laneX(n.k); if (x != null) floatText(x, 0.68, 'мимо', 'rgba(255,255,255,.8)', 0.03); sfx('miss');
+        const x = this.laneX(n.k); 
       }
     }
     this.notes = this.notes.filter(n => n.state === 'live' || n.t < n.fall + L.win + 0.6);
@@ -1063,7 +1124,7 @@ class PianoGame {
     const att = this.hits + this.misses, acc = att ? this.hits / att : 0, cleanShare = this.hits ? this.clean / this.hits : 0;
     const hint = this.hits >= 3 && cleanShare < 0.7 ? 'mass' : acc < 0.5 && att >= 4 ? 'easy' : 'good';
     const per = this.byF.map((s, i) => s.hit + s.miss ? `${FINGERS[i].short} ${s.clean}/${s.hit + s.miss}` : '').filter(Boolean).join(', ');
-    const extra = [['Чистых нажатий', this.hits ? `${this.clean} из ${this.hits} (${Math.round(cleanShare * 100)}%)` : '—'], ['Пропущено', String(this.misses)], ['Чисто по пальцам', per || '—'], ['Уровень', `${this.lv0} → ${this.level}`]];
+    const extra = [['Чистых нажатий', this.hits ? `${this.clean} из ${this.hits} (${Math.round(cleanShare * 100)}%)` : '—'], ['Нот без нажатия', String(this.misses)], ['Чисто по пальцам', per || '—'], ['Уровень', `${this.lv0} → ${this.level}`]];
     return { id: 'piano', score: this.score, reps: this.hits, misses: this.misses, hint, stars: starsFor(this.hits, acc, 1 - cleanShare), extra, save: { level: this.level, T: this.T.map(v => Math.round(v)) }, clean: Math.round(cleanShare * 100) };
   }
 }
@@ -1108,9 +1169,10 @@ class CarGame {
   }
   levelLabel() { return `Ур. ${this.level}`; }
   get L() { return CAR_LV[this.level]; }
-  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level === o) return; banner(this.level > o ? `Уровень ${this.level}` : `Уровень ${this.level}: чуть проще`, false, 1.4); sfx(this.level > o ? 'level' : 'miss'); }
+  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level === o) return; if (this.level > o) { banner(`Уровень ${this.level}`, false, 1.4); sfx('level'); } }
   outcome(v) { this.win.push(v); if (this.win.length >= 5) { const r = this.win.reduce((a, b) => a + b) / this.win.length; if (r >= 0.8) this.setLevel(this.level + 1); else if (r <= 0.4) this.setLevel(this.level - 1); this.win = []; } }
   onCalibrated(B) { if (B && B.length) { const u = median(B.map(b => handCenter(b.lm).u)); this.panelLeft = u > 0.5; } }
+  micro() { const c = this.car; return c && c.state === 'wait' ? clamp((this.p[c.k] - 0.06) / Math.max(0.25, c.t - 0.06), 0, 1) : 0; }
   panel() { const A = GE.aspect, wide = A > 1.1, w = wide ? Math.min(0.24, A * 0.3) : Math.min(0.19, A * 0.26); return { x: this.panelLeft ? 0.03 : A - w - 0.03, y: wide ? 0.25 : 0.17, w, h: wide ? 0.6 : 0.68 }; }
   posY(v) { const P = this.panel(); return P.y + P.h * (1 - clamp(v, 0, 1.15) / 1.15); }
   touchLift(pt) { const P = this.panel(); return clamp((P.y + P.h - pt.y) / P.h * 1.15, 0, 1.15); }
@@ -1197,8 +1259,8 @@ class CarGame {
       this.cue = ''; return;
     }
     if (car.at > CAR_TIME) {
-      car.state = 'leave'; car.at = 0; this.misses++; this.outcome(0); sfx('miss');
-      if (car.peak < car.t - L.tol) { this.stretch = Math.max(0.5, this.stretch * Math.max(0.75, car.peak / Math.max(0.15, car.t - L.tol))); banner('Линейка подстроилась: стало легче', false, 1.4); }
+      car.state = 'leave'; car.at = 0; this.misses++; this.outcome(0);
+      if (car.peak < car.t - L.tol) { this.stretch = Math.max(0.5, this.stretch * Math.max(0.75, car.peak / Math.max(0.15, car.t - L.tol))); banner('Цель стала ближе', false, 1.4); }
       this.cue = '';
     }
   }
@@ -1280,7 +1342,7 @@ class CarGame {
     const hint = comp > 0.3 ? 'lift' : acc < 0.5 && att >= 3 ? 'easy' : 'good';
     const per = this.byF.map((n, i) => n ? `${FINGERS[i].short} ${n}` : '').filter(Boolean).join(', ');
     const view = this.snr == null ? '—' : this.snr >= 8 ? 'хорошо' : this.snr >= 4 ? 'средне' : 'слабо: поставьте камеру ниже и спереди';
-    const extra = [['Не доехали', String(this.misses)], ['Поднимались другие пальцы', att ? `${this.flaggedN} из ${att}` : '—'], ['Лучший подъём', this.best ? `${Math.round(this.best * this.stretch * 100)}% от калибровки` : '—'], ['Подъём виден камере', view], ['Припарковано по пальцам', per || '—'], ['Уровень', `${this.lv0} → ${this.level}`]];
+    const extra = [['Машинок без парковки', String(this.misses)], ['Поднимались другие пальцы', att ? `${this.flaggedN} из ${att}` : '—'], ['Лучший подъём', this.best ? `${Math.round(this.best * this.stretch * 100)}% от калибровки` : '—'], ['Подъём виден камере', view], ['Припарковано по пальцам', per || '—'], ['Уровень', `${this.lv0} → ${this.level}`]];
     return { id: 'car', score: this.score, reps: this.hits, misses: this.misses, hint, stars: starsFor(this.hits, acc, comp), extra, save: { level: this.level }, bestLift: this.best ? Math.round(this.best * this.stretch * 100) : null };
   }
 }
@@ -1352,9 +1414,10 @@ class EffortGame {
   }
   levelLabel() { return `Ур. ${this.level}`; }
   get L() { return EFF_LV[this.level]; }
-  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level === o) return; banner(this.level > o ? `Уровень ${this.level}` : `Уровень ${this.level}: чуть проще`, false, 1.4); sfx(this.level > o ? 'level' : 'miss'); }
+  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level === o) return; if (this.level > o) { banner(`Уровень ${this.level}`, false, 1.4); sfx('level'); } }
   outcome(v) { this.win.push(v); if (this.win.length >= 5) { const r = this.win.reduce((a, b) => a + b) / this.win.length; if (r >= 0.8) this.setLevel(this.level + 1); else if (r <= 0.4) this.setLevel(this.level - 1); this.win = []; } }
   onCalibrated(B) { if (B && B.length) this.panelLeft = median(B.map(b => handCenter(b.lm).u)) > 0.5; }
+  micro() { const t = this.task; return t && (t.state === 'wait' || t.state === 'calib') ? clamp((this.v - 0.06) / Math.max(0.25, (t.state === 'wait' ? t.t : 1) - 0.06), 0, 1) : 0; }
   panel() { const A = GE.aspect, wide = A > 1.1, w = wide ? Math.min(0.24, A * 0.3) : Math.min(0.19, A * 0.26); return { x: this.panelLeft ? 0.03 : A - w - 0.03, y: wide ? 0.25 : 0.17, w, h: wide ? 0.6 : 0.68 }; }
   touchVal(pt) { const P = this.panel(); return clamp((P.y + P.h - pt.y) / P.h * 1.15, 0, 1.15); }
   raw(inp) { return inp.touch ? inp.E[0] : (this.chan ? chanVal(this.chan, this.featOf(inp).d, this.featOf(inp).e) : 0); }
@@ -1398,8 +1461,8 @@ class EffortGame {
       this.cue = ''; return;
     }
     if (t.at > EFF_TIME) {
-      t.state = 'fail'; t.at = 0; this.misses++; this.outcome(0); sfx('miss');
-      if (t.peak < t.t - L.tol) { this.stretch = Math.max(0.5, this.stretch * Math.max(0.75, t.peak / Math.max(0.15, t.t - L.tol))); banner('Цель подстроилась: стало легче', false, 1.4); }
+      t.state = 'fail'; t.at = 0; this.misses++; this.outcome(0);
+      if (t.peak < t.t - L.tol) { this.stretch = Math.max(0.5, this.stretch * Math.max(0.75, t.peak / Math.max(0.15, t.t - L.tol))); banner('Цель стала ближе', false, 1.4); }
       this.cue = '';
     }
   }
@@ -1433,7 +1496,7 @@ class EffortGame {
     const att = this.hits + this.misses, acc = att ? this.hits / att : 0, rel = this.relaxT.length ? median(this.relaxT) : null;
     const hint = rel != null && rel > 3 && this.hits >= 2 ? 'relax' : acc < 0.5 && att >= 3 ? 'easy' : this.best < 0.5 && att >= 2 ? 'small' : 'good';
     const view = this.snr == null ? '—' : this.snr >= 8 ? 'хорошо' : this.snr >= 4 ? 'средне' : 'слабо';
-    const extra = [['Не получилось', String(this.misses)], ['Лучшее усилие', this.best ? `${Math.round(this.best * this.stretch * 100)}% от калибровки` : '—'], ['Время расслабления, медиана', rel != null ? sec(rel) : '—'], ['Движение видно камере', view], ['Уровень', `${this.lv0} → ${this.level}`]];
+    const extra = [['Попыток без засчёта', String(this.misses)], ['Лучшее усилие', this.best ? `${Math.round(this.best * this.stretch * 100)}% от калибровки` : '—'], ['Время расслабления, медиана', rel != null ? sec(rel) : '—'], ['Движение видно камере', view], ['Уровень', `${this.lv0} → ${this.level}`]];
     return { id: this.id, score: this.score, reps: this.hits, misses: this.misses, hint, stars: starsFor(this.hits, acc, 0), extra, save: { level: this.level }, bestLift: this.best ? Math.round(this.best * this.stretch * 100) : null };
   }
 }
@@ -1494,6 +1557,7 @@ class SproutGame {
     this.score = 0; this.hits = 0; this.misses = 0; this.restMoves = 0; this.leaves = 0; this.flowers = 0; this.m = 0; this.cue = ''; this.prompt = 0; this.panelLeft = false; this.mHist = [];
   }
   levelLabel() { return `Ур. ${this.level}`; }
+  micro() { return this.phase === 'try' && !this.got ? clamp((this.m - 0.55 * this.z) / (0.6 * this.z), 0, 1) : 0; }
   prompts() { return this.level <= 1 ? ['Сожмите пальцы'] : this.level === 2 ? ['Сожмите пальцы', 'Поднимите кисть'] : ['Сожмите пальцы', 'Поднимите кисть', 'Разогните пальцы']; }
   onCalibrated(B) { if (B && B.length) this.panelLeft = median(B.map(b => handCenter(b.lm).u)) > 0.5; }
   panel() { const A = GE.aspect, wide = A > 1.1, w = wide ? Math.min(0.24, A * 0.3) : Math.min(0.19, A * 0.26); return { x: this.panelLeft ? 0.03 : A - w - 0.03, y: wide ? 0.25 : 0.17, w, h: wide ? 0.6 : 0.68 }; }
@@ -1574,6 +1638,7 @@ class WipeGame {
     this.spots = []; this.spawnT = 0.5; this.score = 0; this.hits = 0; this.misses = 0; this.cue = ''; this.prev = null; this.home = null;
   }
   levelLabel() { return `Дальность ${Math.round(this.R * 100)}`; }
+  micro() { return this.spots.length ? clamp((this.spd || 0) / 0.25, 0, 1) : 0; }
   palmDisp(inp) { if (inp.touch) return inp.cursor; const P = [0, 5, 9, 13, 17].map(i => dispH(inp.lm, i)); return { x: avg(P.map(p => p.x)), y: avg(P.map(p => p.y)) }; }
   spawn() {
     const A = GE.aspect, h = this.home || { x: A / 2, y: 0.6 };
@@ -1587,14 +1652,14 @@ class WipeGame {
     const c = this.palmDisp(inp); if (!c) return;
     if (!this.home) this.home = { x: c.x, y: c.y };
     if (!this.spots.length) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawn(); this.spawnT = 0.6; } }
-    const step = this.prev ? Math.hypot(c.x - this.prev.x, c.y - this.prev.y) : 0; this.prev = c;
+    const step = this.prev ? Math.hypot(c.x - this.prev.x, c.y - this.prev.y) : 0; this.prev = c; this.spd = approach(this.spd || 0, dt > 0 ? step / dt : 0, dt, 0.15);
     for (const s of this.spots) {
       s.t += dt;
       if (Math.hypot(c.x - s.x, c.y - s.y) < s.r + 0.03) { s.dirt -= step / 0.18 + dt * 0.15; if (Math.random() < 0.3) addPart({ type: 'dot', x: s.x + rnd(-0.03, 0.03), y: s.y + rnd(-0.03, 0.03), vx: rnd(-0.1, 0.1), vy: rnd(-0.2, 0), color: '#BFE9FF', size: 0.006, life: 0.4, g: 0.6 }); }
       if (s.dirt <= 0) {
         s.done = true; this.hits++; const pts = 10 + Math.round(30 * s.d); this.score += pts; this.bestR = Math.max(this.bestR, s.d); floatText(s.x, s.y - 0.06, '+' + pts, '#FFFFFF', 0.045); sfx('place');
         this.R = Math.min(0.4, this.R + 0.015); if (this.hits % 4 === 0) say('Отлично');
-      } else if (s.t > 15) { s.done = true; this.misses++; this.R = Math.max(0.06, this.R - 0.02); floatText(s.x, s.y - 0.06, 'ближе', 'rgba(255,255,255,.85)', 0.032); sfx('miss'); }
+      } else if (s.t > 15) { s.done = true; this.misses++; this.R = Math.max(0.06, this.R - 0.02); floatText(s.x, s.y - 0.06, 'теперь ближе', 'rgba(255,255,255,.85)', 0.032); }
     }
     this.spots = this.spots.filter(s => !s.done);
     const s = this.spots[0]; this.cue = s ? (Math.hypot(c.x - s.x, c.y - s.y) < s.r + 0.03 ? 'Трите!' : 'Ведите руку к пятну') : '';
@@ -1618,7 +1683,7 @@ class WipeGame {
   }
   result() {
     const att = this.hits + this.misses, acc = att ? this.hits / att : 0;
-    const extra = [['Не дотянулись', String(this.misses)], ['Дальность', `${Math.round(this.R0 * 100)} → ${Math.round(this.R * 100)} (доля экрана)`], ['Самое дальнее пятно', this.bestR ? String(Math.round(this.bestR * 100)) : '—']];
+    const extra = [['Пятен осталось', String(this.misses)], ['Дальность', `${Math.round(this.R0 * 100)} → ${Math.round(this.R * 100)} (доля экрана)`], ['Самое дальнее пятно', this.bestR ? String(Math.round(this.bestR * 100)) : '—']];
     return { id: 'wipe', score: this.score, reps: this.hits, misses: this.misses, hint: acc < 0.5 && att >= 3 ? 'easy' : 'good', stars: starsFor(this.hits, acc, 0), extra, save: { R: +this.R.toFixed(3) } };
   }
 }
@@ -1642,13 +1707,12 @@ function renderHome() {
     <div class="patient"><div><div class="name">${esc(p.name)}</div><div class="muted small">Сторона поражения: ${sideName(p.side)} · день курса ${day > 0 ? day : '—'}${day > 10 ? ' (курс завершён)' : ' из 10'}</div></div>${p.example ? '<span class="chip example">пример</span>' : ''}</div>
     <div class="row"><label for="pt-select" style="flex:1">Пациент<select id="pt-select">${opts}</select></label></div>
     <div class="seg" role="group" aria-label="Поражённая кисть"><button type="button" data-side="L" aria-pressed="${p.side === 'L'}">Левая кисть</button><button type="button" data-side="R" aria-pressed="${p.side === 'R'}">Правая кисть</button></div>
-    <p class="muted small">Играет только поражённая кисть: здоровую игра видит, но не засчитывает. Новых пациентов добавляйте в TURA Motion: список общий.</p>`;
+    <label for="stage-select">Что сейчас получается кистью<select id="stage-select">${Object.entries(STAGES).map(([k, v]) => `<option value="${k}"${stageOf(p) === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+    <p class="muted small">Играет только поражённая кисть: здоровую игра видит, но не засчитывает. Этап задаёт состав занятия на сегодня. Новых пациентов добавляйте в TURA Motion: список общий.</p>`;
+  $('#stage-select').addEventListener('change', e => { p.handStage = e.target.value; saveStore(); renderHome(); });
   $('#pt-select').addEventListener('change', e => { store.current = e.target.value; saveStore(); renderHome(); });
   $$('#patient-card [data-side]').forEach(b => b.addEventListener('click', () => { p.side = b.dataset.side; saveStore(); renderHome(); }));
-  const today = (p.dose || {})[todayIso()] || {}, mv = Object.entries(today).filter(([k]) => k.startsWith('k_')).reduce((a, [, v]) => a + v, 0);
-  const rounds = (p.sessions || []).filter(s => s.date === todayIso() && s.ex.startsWith('k_')).length;
-  const days7 = [...Array(7)].map((_, i) => iso(addDays(new Date(), -i))).filter(d => Object.entries((p.dose || {})[d] || {}).some(([k, v]) => k.startsWith('k_') && v > 0)).length;
-  $('#today-stats').innerHTML = `<div class="stat"><b>${mv}</b><span>движений кистью сегодня</span></div><div class="stat"><b>${rounds}</b><span>${plural(rounds, 'раунд', 'раунда', 'раундов')} сегодня</span></div><div class="stat"><b>${days7}/7</b><span>дней с кистью</span></div>`;
+  renderToday(p);
   const gameItem = id => {
     const g = HG[id], st = hs(p, id);
     const stars = st.stars ? `<span class="chip good" aria-label="${st.stars} из 3 звёзд">${'★'.repeat(st.stars)}${'☆'.repeat(3 - st.stars)}</span>` : '';
@@ -1714,10 +1778,14 @@ const MODE_NOTES = {
   assist: 'Инструктор или родственник помогает движению поражённой руки, пациент старается двигать вместе с ним. В отчёте раунд отмечен «с помощью».',
   mirror: 'Зеркальная терапия: двигается здоровая рука, а на экране она выглядит как поражённая. Поражённая рука лежит рядом вне кадра и пытается повторять. В отчёте отмечено «зеркало».'
 };
-function renderSidePick() { const s = cur().side; $$('#g-side button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === s)); $('#game-goal').textContent = `${HG[GE.id].goal} · играет ${sideNom(playSide())} кисть${GE.mode === 'mirror' ? ' (здоровая, зеркало)' : ''}`; }
-function setMode(m) { GE.mode = m; $$('#g-mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); $('#g-mode-note').textContent = MODE_NOTES[m]; if (GE.id) renderSidePick(); }
+function renderSidePick() {
+  const s = cur().side, who = `играет ${sideNom(playSide())} кисть${GE.mode === 'mirror' ? ' (здоровая, зеркало)' : ''}`; $$('#g-side button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === s));
+  $('#game-goal').textContent = SS.on && !GE.running && !$('#game-intro').hidden ? `${SS.plan.length} ${plural(SS.plan.length, 'игра', 'игры', 'игр')} · около ${planMin(SS.plan)} мин · ${who}` : `${HG[GE.id].goal} · ${who}`;
+}
+function setMode(m) { GE.mode = m; $$('#g-mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); $('#g-mode-note').textContent = MODE_NOTES[m]; if (GE.id) renderSidePick(); renderAssistTip(); }
 function openGame(id) {
-  stopGame(); GE.id = id;
+  stopGame(); endSession(); GE.id = id; $('#gstage').hidden = false;
+  $('#g-dur').hidden = false; $('#game-src [data-gsrc="touch"]').hidden = false; $('#game-src [data-gsrc="camera"]').textContent = 'Играть с камерой';
   const g = HG[id], p = cur();
   $('#h-game').textContent = g.name; $('#game-goal').textContent = `${g.goal} · ${sideName(p.side)} кисть`; $('#game-how').textContent = g.how;
   $('#g-gain-wrap').hidden = !g.cursor;
@@ -1736,8 +1804,11 @@ async function startGame(src) {
   stopGame(); const tok = GE.tok;
   try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume && audioCtx.resume(); } catch (e) { }
   const p = cur();
-  Object.assign(GE, { src, paused: false, time: 0, phase: src === 'touch' ? 'play' : 'calib', phaseT: 0, ema: null, ref: null, R: null, tipX: null, calBuf: [], parts: [], missingT: 0, missBanner: false, lastCue: {}, inp: null, mirror: false, clock: 0, lastVT: -1, lastRes: null, wrongT: 0, view: null, chk: null, RE: null, RT: null, RTSD: null, RESD: null, votes: [], hist: [], lastWrist: null, viewOff: 1 });
-  $('#game-intro').hidden = true; $('#game-result').hidden = true; $('#game-controls').hidden = false; $('#g-pause').textContent = 'Пауза';
+  $('#gstage').hidden = false;
+  if (SS.on) { SS.src = src; GE.id = SS.plan[SS.i].id; GE.runDur = src === 'auto' ? 20 : SS.plan[SS.i].dur; renderSessBar(); } else GE.runDur = GE.dur;
+  Object.assign(GE, { micro: 0, mStep: 0, src, paused: false, time: 0, phase: src === 'touch' ? 'play' : 'calib', phaseT: 0, ema: null, ref: null, R: null, tipX: null, calBuf: [], parts: [], missingT: 0, missBanner: false, lastCue: {}, inp: null, mirror: false, clock: 0, lastVT: -1, lastRes: null, wrongT: 0, view: null, chk: null, RE: null, RT: null, RTSD: null, RESD: null, votes: [], hist: [], lastWrist: null, viewOff: 1 });
+  $('#game-intro').hidden = true; $('#game-result').hidden = true; $('#game-controls').hidden = false; $('#g-pause').textContent = 'Пауза'; $('#g-stop').textContent = SS.on ? 'Закончить игру' : 'Завершить';
+  if (SS.on) sessHead();
   if (src === 'camera') {
     setupCanvas(0.75); gx.fillStyle = '#0A0F13'; gx.fillRect(0, 0, gcv.width, gcv.height); banner('Загружаю модель распознавания кисти…', true);
     try { await ensureModel(); } catch (e) { if (tok === GE.tok) gameFail(FRAMED ? 'В этом окне камера и модель распознавания недоступны. Играйте пальцем или откройте версию на сайте TURA.' : 'Не удалось загрузить модель распознавания кисти. Проверьте интернет.'); return; }
@@ -1750,7 +1821,8 @@ async function startGame(src) {
     GE.mirror = GE.mode !== 'mirror'; setupCanvas((gvideo.videoWidth || 480) / (gvideo.videoHeight || 640));
   } else setupCanvas(0.75);
   GE.game = makeGame(GE.id, p); GE.running = true; GE.tPrev = performance.now();
-  if (src === 'touch') { banner(GE.id === 'apples' ? 'Прижмите палец к яблоку, перетащите в корзину и отпустите' : GE.id === 'berries' ? 'Касайтесь ягод' : GE.id === 'car' ? 'Ведите машинку пальцем по линейке справа' : 'Нажимайте дорожку, когда нота на линии', false, 2.4); GE.game.onCalibrated && GE.game.onCalibrated(); }
+  renderAssistTip();
+  if (src === 'touch') { startAmbient(); banner(GE.id === 'apples' ? 'Прижмите палец к яблоку, перетащите в корзину и отпустите' : GE.id === 'berries' ? 'Касайтесь ягод' : GE.id === 'car' ? 'Ведите машинку пальцем по линейке справа' : 'Нажимайте дорожку, когда нота на линии', false, 2.4); GE.game.onCalibrated && GE.game.onCalibrated(); }
   else hideBanner();
   gloop();
 }
@@ -1758,7 +1830,8 @@ function stopGame() {
   GE.tok++; GE.running = false; cancelAnimationFrame(GE.raf);
   if (GE.stream) { GE.stream.getTracks().forEach(t => t.stop()); GE.stream = null; }
   try { gvideo.pause(); gvideo.srcObject = null; } catch (e) { }
-  hideBanner(); $('#g-cue').innerHTML = ''; $('#g-flip').hidden = true; $('#g-check').hidden = true;
+  hideBanner(); $('#g-cue').innerHTML = ''; $('#g-flip').hidden = true; $('#g-check').hidden = true; $('#g-assist').hidden = true;
+  stopAmbient(); GE.micro = 0; GE.mStep = 0;
 }
 function gloop() {
   if (!GE.running) return;
@@ -1792,7 +1865,7 @@ function gloop() {
     } else { GE.phaseT = 0; GE.calBuf = []; if (GE.src === 'camera') hideBanner(); else banner(chk.msg, true); }
   } else if (GE.phase === 'count') {
     GE.phaseT += dt; const n = 3 - Math.floor(GE.phaseT); banner(n > 0 ? String(n) : 'Старт!', true);
-    if (GE.phaseT >= 3) { GE.phase = 'play'; banner('Старт!', false, 0.8); say('Старт'); }
+    if (GE.phaseT >= 3) { GE.phase = 'play'; banner('Старт!', false, 0.8); say('Старт'); startAmbient(); }
   } else if (GE.phase === 'play' && !GE.paused) {
     GE.missingT = inp.ok ? 0 : GE.missingT + dt;
     if (GE.missingT < 0.6) {
@@ -1800,10 +1873,10 @@ function gloop() {
       GE.time += dt; if (inp.ok) GE.game.update(dt, inp);
       if (GE.view && inp.ok) { const hc = handCenter(inp.lm), V = GE.view; V.cu = approach(V.cu, hc.u + GE.viewOff * 0.12 / V.z, dt, 2.5); V.cv = approach(V.cv, hc.v + 0.04 / V.z, dt, 2.5); clampView(V); }
     } else { banner(inp.wrong ? wrongText(inp.seen) : GE.game.view === 'table' ? 'Не вижу кисть: положите её на стол перед планшетом' : 'Не вижу кисть: держите ладонь перед камерой', true); GE.missBanner = true; }
-    if (GE.time >= GE.dur) { endGame(); return; }
+    if (GE.time >= GE.runDur) { endGame(); return; }
   }
   const showFlip = GE.src === 'camera' && GE.wrongT > 2.5; if ($('#g-flip').hidden === showFlip) $('#g-flip').hidden = !showFlip;
-  renderChecks();
+  renderChecks(); microStep(dt, inp);
   updateParts(dt); drawGameFrame(inp); gHud();
 }
 function drawGameFrame(inp) {
@@ -1819,6 +1892,7 @@ function drawGameFrame(inp) {
   } else GE.game.bg(c, false);
   if (inp.lm) drawHandSkel(c, K, inp);
   if (GE.phase === 'calib' && GE.src === 'camera') { drawCalib(c, K); drawParts(c, K); return; }
+  if (GE.phase === 'play') drawMicro(c, K, inp);
   GE.game.draw(c, K, inp);
   if (GE.phase === 'play' && inp.ok) GE.game.drawCursor(c, K, inp);
   drawParts(c, K);
@@ -1826,37 +1900,41 @@ function drawGameFrame(inp) {
 function gHud() {
   const gm = GE.game; if (!gm) return;
   setText($('#g-score'), `Очки ${gm.score}`); setText($('#g-level'), gm.levelLabel());
-  const rem = Math.max(0, GE.dur - GE.time); setText($('#g-time'), `${Math.floor(rem / 60)}:${pad(Math.floor(rem % 60))}`);
+  const rem = Math.max(0, (GE.runDur || GE.dur) - GE.time); setText($('#g-time'), `${Math.floor(rem / 60)}:${pad(Math.floor(rem % 60))}`);
   const cue = GE.running && GE.phase === 'play' ? gm.cue : '';
-  const el = $('#g-cue'), html = cue ? `<span class="pill ${/^(Согните|Держите|Указательный|Средний|Безымянный|Мизинец)/.test(cue) ? '' : 'warn'}">${esc(cue)}</span>` : '';
+  const el = $('#g-cue'), html = cue ? `<span class="pill${/^(Держите|Есть|Трите)/.test(cue) ? ' good' : ''}">${esc(cue)}</span>` : '';
   if (el.innerHTML !== html) el.innerHTML = html;
 }
 function endGame() {
   if (!GE.running) return;
   const res = GE.game.result(); res.demo = GE.src !== 'camera'; res.src = GE.src; res.mode = HG[res.id].desk ? GE.mode : 'self';
-  stopGame(); renderGameResult(res);
+  stopGame(); if (SS.on) sessAfterGame(res); else renderGameResult(res);
+}
+function saveResult(r) {
+  const p = cur();
+  p.hand = p.hand || {}; const s = p.hand[r.id] = Object.assign({ best: 0, plays: 0 }, p.hand[r.id]);
+  s.plays++; s.best = Math.max(s.best, r.score); s.stars = Math.max(s.stars || 0, r.stars); Object.assign(s, r.save);
+  if (r.bestOpen != null) s.bestOpen = Math.max(s.bestOpen || 0, r.bestOpen);
+  if (r.clean != null) s.clean = r.clean;
+  if (r.bestLift != null) s.bestLift = Math.max(s.bestLift || 0, r.bestLift);
+  if (r.id === 'car') delete s.Lmax;
+  const d = todayIso(), key = 'k_' + r.id; p.dose = p.dose || {}; p.dose[d] = p.dose[d] || {}; p.dose[d][key] = (p.dose[d][key] || 0) + r.reps;
+  p.sessions = p.sessions || []; p.sessions.unshift(Object.assign({ date: d, ex: key, reps: r.reps, partial: r.misses, hint: r.hint, score: r.score }, r.mode && r.mode !== 'self' ? { mode: r.mode } : {})); p.sessions = p.sessions.slice(0, 60);
+  saveStore();
 }
 function renderGameResult(r) {
-  const p = cur(), g = HG[r.id], st = hs(p, r.id), record = !r.demo && r.score > (st.best || 0) && r.score > 0;
-  let html = `<div class="row between"><h2>Итог игры «${esc(g.name)}»</h2>${r.demo ? '<span class="chip example">Демо, не сохраняется</span>' : (r.reps > 0 ? '<span class="chip good">Сохранено в дозу</span>' : '<span class="chip">Нет засчитанных движений</span>')}</div>`;
+  const p = cur(), g = HG[r.id], st = hs(p, r.id), record = !r.demo && r.score > (st.best || 0) && r.score > 0, t = todayIso();
+  if (!r.demo && r.reps + r.misses > 0) saveResult(r);
+  let html = `<div class="row between"><h2>«${esc(g.name)}»: итог</h2>${r.demo ? '<span class="chip example">Демо, не сохраняется</span>' : (r.reps > 0 ? '<span class="chip good">Сохранено в дозу</span>' : '<span class="chip">Попытки — тоже тренировка</span>')}</div>`;
   if (r.mode && r.mode !== 'self') html += `<span class="chip accent">Режим: ${esc(MODE_NAMES[r.mode])}</span>`;
   html += `<div class="stars" aria-label="${r.stars} из 3 звёзд">${[0, 1, 2].map(i => `<span class="${i < r.stars ? '' : 'off'}">★</span>`).join('')}</div>`;
-  html += `<dl class="kv"><dt>Очки</dt><dd>${r.score}${record ? ' · новый рекорд' : st.best ? ` · рекорд ${st.best}` : ''}</dd><dt>Засчитано</dt><dd>${unitOf(r.id, r.reps)}</dd>${r.extra.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+  html += `<p style="font-size:18px">Засчитано: <b class="num">${unitOf(r.id, r.reps)}</b>${record ? ' · новый рекорд очков' : ''}</p>`;
+  if (!r.demo && r.reps > 0) { const mv = kMoves(p, t), goal = goalFor(p, t); html += `<p class="small">+${r.reps} в сад курса. Сегодня ${mvWord(mv)} из ${goal}${mv >= goal ? ': цель дня выполнена, растение цветёт' : ''}.</p>`; }
   html += `<div class="hint ${r.hint === 'good' ? 'good' : ''}">${esc(HINTS[r.hint])}</div>`;
+  html += `<details class="det"><summary>Подробно для инструктора</summary><dl class="kv"><dt>Очки</dt><dd>${r.score}${st.best && !record ? ` · рекорд ${st.best}` : ''}</dd>${r.extra.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>`;
   html += `<div class="row"><button class="btn primary" style="flex:1" type="button" id="gr-again">Ещё раунд</button><button class="btn secondary" style="flex:1" type="button" data-go="home">К играм</button></div>`;
   const box = $('#game-result'); box.innerHTML = html; box.hidden = false; $('#game-controls').hidden = true; $('#game-intro').hidden = true;
   $('#gr-again').addEventListener('click', () => startGame(r.src));
-  if (!r.demo && r.reps + r.misses > 0) {
-    p.hand = p.hand || {}; const s = p.hand[r.id] = Object.assign({ best: 0, plays: 0 }, p.hand[r.id]);
-    s.plays++; s.best = Math.max(s.best, r.score); s.stars = Math.max(s.stars || 0, r.stars); Object.assign(s, r.save);
-    if (r.bestOpen != null) s.bestOpen = Math.max(s.bestOpen || 0, r.bestOpen);
-    if (r.clean != null) s.clean = r.clean;
-    if (r.bestLift != null) s.bestLift = Math.max(s.bestLift || 0, r.bestLift);
-    if (r.id === 'car') delete s.Lmax;
-    const d = todayIso(), key = 'k_' + r.id; p.dose = p.dose || {}; p.dose[d] = p.dose[d] || {}; p.dose[d][key] = (p.dose[d][key] || 0) + r.reps;
-    p.sessions = p.sessions || []; p.sessions.unshift(Object.assign({ date: d, ex: key, reps: r.reps, partial: r.misses, hint: r.hint, score: r.score }, r.mode && r.mode !== 'self' ? { mode: r.mode } : {})); p.sessions = p.sessions.slice(0, 60);
-    saveStore();
-  }
   say(r.hint === 'good' ? 'Отличная игра' : HINTS[r.hint]);
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -1865,7 +1943,7 @@ $$('#g-dur button').forEach(b => b.addEventListener('click', () => { GE.dur = Nu
 $$('#g-mode button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 $$('#g-side button').forEach(b => b.addEventListener('click', () => { const p = cur(); p.side = b.dataset.side; saveStore(); renderSidePick(); }));
 $$('#g-gain button').forEach(b => b.addEventListener('click', () => { GE.gain = Number(b.dataset.gain); $$('#g-gain button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
-$('#g-pause').addEventListener('click', e => { if (!GE.running) return; GE.paused = !GE.paused; e.currentTarget.textContent = GE.paused ? 'Продолжить' : 'Пауза'; if (GE.paused) banner('Пауза', true); else hideBanner(); });
+$('#g-pause').addEventListener('click', e => { if (!GE.running) return; GE.paused = !GE.paused; e.currentTarget.textContent = GE.paused ? 'Продолжить' : 'Пауза'; if (GE.paused) { banner('Пауза', true); stopAmbient(); } else { hideBanner(); if (GE.phase === 'play') startAmbient(); } });
 $('#g-stop').addEventListener('click', endGame);
 $('#g-flip').addEventListener('click', () => { handFlip = !handFlip; try { localStorage.setItem('tura-hand-flip2', handFlip ? '1' : '0'); } catch (e) { } GE.wrongT = 0; $('#g-flip').hidden = true; toast('Распознавание стороны руки переключено на этом устройстве'); });
 function gPtr(e) { const r = gcv.getBoundingClientRect(); GE.ptr.x = (e.clientX - r.left) / r.width * GE.aspect; GE.ptr.y = (e.clientY - r.top) / r.height; GE.ptr.mouse = e.pointerType === 'mouse'; }
@@ -1873,6 +1951,318 @@ gcv.addEventListener('pointerdown', e => { if (GE.src !== 'touch' || !GE.running
 gcv.addEventListener('pointermove', e => { if (GE.src !== 'touch') return; gPtr(e); });
 ['pointerup', 'pointercancel'].forEach(t => gcv.addEventListener(t, () => { GE.ptr.down = false; }));
 gcv.addEventListener('pointerleave', () => { if (GE.ptr.mouse) GE.ptr.x = null; });
+
+// ================== Совет геймдизайнеров: занятие на сегодня, цифра дня, сад курса, семья ==================
+// Этап кисти задаёт инструктор: от него зависит состав занятия и стартовая цель дня.
+const STAGES = {
+  trace: 'Почти нет движений, только следы',
+  grip: 'Сжатие есть, разгибания пальцев нет',
+  fingers: 'Есть разгибание пальцев',
+  raised: 'Кисть держится на весу'
+};
+const STAGE_BASE = { trace: 20, grip: 30, fingers: 40, raised: 40 };
+const stageOf = p => STAGES[p.handStage] ? p.handStage : 'trace';
+// Занятие на 6–7 минут. Порядок меняется через день, чтобы сцены не приедались.
+function todayPlan(p) {
+  const odd = Math.max(1, courseDay(p)) % 2 === 1;
+  const P = {
+    trace: odd ? [['sprout', 120], ['wipe', 90], ['squeeze', 90], ['sprout', 90]] : [['sprout', 120], ['wipe', 90], ['wrist', 90], ['sprout', 90]],
+    grip: odd ? [['squeeze', 120], ['wrist', 90], ['wipe', 90], ['sprout', 90]] : [['wrist', 120], ['squeeze', 90], ['sprout', 90], ['wipe', 90]],
+    fingers: odd ? [['squeeze', 90], ['car', 120], ['wrist', 90], ['wipe', 90]] : [['wrist', 90], ['car', 120], ['squeeze', 90], ['wipe', 90]],
+    raised: odd ? [['apples', 150], ['berries', 120], ['piano', 120]] : [['berries', 120], ['apples', 150], ['piano', 120]]
+  };
+  return P[stageOf(p)].map(([id, dur]) => ({ id, dur }));
+}
+const SESS_REST = 15;
+const planMin = plan => Math.round((plan.reduce((a, x) => a + x.dur, 0) + SESS_REST * (plan.length - 1)) / 60);
+const minTxt = s => { const m = s / 60; return Number.isInteger(m) ? String(m) : m.toFixed(1).replace('.', ','); };
+const mvWord = n => `${n} ${plural(n, 'движение', 'движения', 'движений')}`;
+// Цифра дня: засчитанные движения кистью за день во всех играх. Цель дня — чуть выше обычного за последние дни.
+const kMoves = (p, d) => Object.entries((p.dose || {})[d] || {}).filter(([k]) => k.startsWith('k_')).reduce((a, [, v]) => a + v, 0);
+function goalFor(p, d) {
+  const prev = []; for (let i = 1; i <= 10 && prev.length < 3; i++) { const v = kMoves(p, iso(addDays(fromIso(d), -i))); if (v > 0) prev.push(v); }
+  if (!prev.length) return STAGE_BASE[stageOf(p)];
+  return clamp(Math.round(median(prev) * 1.1 / 5) * 5, 10, 200);
+}
+const yIso = () => iso(addDays(new Date(), -1));
+const days7Count = p => [...Array(7)].map((_, i) => iso(addDays(new Date(), -i))).filter(d => kMoves(p, d) > 0).length;
+function ringSVG(v, goal) {
+  const u = clamp(v / Math.max(1, goal), 0, 1), C = 2 * Math.PI * 42;
+  return `<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--surface-2)" stroke-width="9"/>${u > 0 ? `<circle cx="48" cy="48" r="42" fill="none" stroke="${u >= 1 ? 'var(--good)' : 'var(--accent)'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C * u).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg>`;
+}
+const dayRing = (mv, goal) => `<div class="ring">${ringSVG(mv, goal)}<div class="n num">${mv}<small>из ${goal}</small></div></div>`;
+
+// ---------- Сад курса: 10 грядок, по одной на день; любое засчитанное движение поливает сегодняшнюю ----------
+const FLOWER_COL = ['#FF6B8A', '#FFB547', '#B98CFF', '#FF7A59', '#5FB8FF', '#F25FA8', '#F2B705', '#3FBF7F', '#FF8FB1', '#8C9BFF'];
+const courseDates = p => { const s = fromIso(p.start || todayIso()); return [...Array(10)].map((_, i) => iso(addDays(s, i))); };
+function plantStage(p, d) { const m = kMoves(p, d); if (!m) return 0; const f = m / goalFor(p, d); return f < 0.35 ? 1 : f < 0.7 ? 2 : f < 1 ? 3 : 4; }
+function gardenInfo(p) {
+  const ds = courseDates(p), t = todayIso(), st = ds.map(d => d <= t ? plantStage(p, d) : -1);
+  return { ds, st, flowers: st.filter(s => s === 4).length, grown: st.filter(s => s > 0).length, day: courseDay(p) };
+}
+function plantSVG(x, y, s, col) {
+  // 0 — семечко ждёт, 1 — росток, 2 — листья, 3 — бутон, 4 — цветок
+  if (s <= 0) return `<ellipse cx="${x}" cy="${y - 3}" rx="3.4" ry="2.2" fill="#E9D3A6"/>`;
+  const h = [0, 14, 26, 36, 42][s], f = n => n.toFixed(1);
+  const leaf = (ly, dir, sc) => { const cx = x + dir * 6 * sc; return `<ellipse cx="${f(cx)}" cy="${f(ly)}" rx="${f(6.5 * sc)}" ry="${f(3 * sc)}" transform="rotate(${dir * -28} ${f(cx)} ${f(ly)})" fill="#4FC27A"/>`; };
+  let g = `<path d="M${x} ${y - 2} Q ${x + 2} ${f(y - h / 2)} ${x} ${y - h}" stroke="#3E9B4F" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  g += leaf(y - h * 0.62, -1, s === 1 ? 0.7 : 1) + leaf(y - h * 0.78, 1, s === 1 ? 0.7 : 1);
+  if (s >= 2) g += leaf(y - h * 0.3, 1, 0.85) + leaf(y - h * 0.4, -1, 0.8);
+  if (s === 3) g += `<ellipse cx="${x}" cy="${y - h - 4}" rx="4" ry="6" fill="${col}"/><path d="M${x - 4.5} ${y - h - 1} Q ${x} ${y - h + 3} ${x + 4.5} ${y - h - 1} Z" fill="#3E9B4F"/>`;
+  if (s === 4) {
+    const cy = y - h - 6;
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - Math.PI / 2, px = x + Math.cos(a) * 6, py = cy + Math.sin(a) * 6; g += `<ellipse cx="${f(px)}" cy="${f(py)}" rx="5.2" ry="3.7" transform="rotate(${Math.round(a * 180 / Math.PI)} ${f(px)} ${f(py)})" fill="${col}"/>`; }
+    g += `<circle cx="${x}" cy="${cy}" r="3.6" fill="#FFE38A"/>`;
+  }
+  return g;
+}
+const butterfly = (x, y, col) => `<g class="fly"><ellipse cx="${x - 4}" cy="${y}" rx="4.5" ry="3.2" transform="rotate(-25 ${x - 4} ${y})" fill="${col}"/><ellipse cx="${x + 4}" cy="${y}" rx="4.5" ry="3.2" transform="rotate(25 ${x + 4} ${y})" fill="${col}"/><rect x="${x - 0.8}" y="${y - 3}" width="1.6" height="7" rx=".8" fill="#2B3440"/></g>`;
+let gardenSeq = 0;
+function gardenSVG(p, grow) {
+  const G = gardenInfo(p), t = todayIso(), u = 'gd' + (++gardenSeq);
+  // у каждого рисунка свои id: на странице несколько садов, часть из них в скрытых экранах
+  let s = `<svg viewBox="0 0 340 232" role="img" aria-label="Сад курса: выросло ${G.grown} из 10 растений, цветов ${G.flowers}">`;
+  s += `<defs><linearGradient id="${u}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCF1FF"/><stop offset="1" stop-color="#F3FAEC"/></linearGradient><clipPath id="${u}c"><rect width="340" height="232" rx="14"/></clipPath></defs><g clip-path="url(#${u}c)">`;
+  s += `<rect width="340" height="232" fill="url(#${u}s)"/><circle cx="318" cy="22" r="11" fill="#FFD24A"/>`;
+  s += `<rect y="98" width="340" height="18" fill="#CBE8BB"/><rect y="194" width="340" height="38" fill="#CBE8BB"/>`;
+  G.ds.forEach((d, i) => {
+    const x = 36 + (i % 5) * 67, y = i < 5 ? 104 : 200, st = G.st[i], isT = d === t;
+    s += st < 0 ? `<ellipse cx="${x}" cy="${y}" rx="22" ry="6" fill="none" stroke="#8A5A35" stroke-opacity=".4" stroke-dasharray="3 3"/>` : `<ellipse cx="${x}" cy="${y}" rx="22" ry="6" fill="#8A5A35"/>`;
+    if (isT) s += `<ellipse cx="${x}" cy="${y}" rx="27" ry="9" fill="none" stroke="#2747C7" stroke-width="2"/>`;
+    if (st >= 0) s += `<g${isT && grow ? ' class="grow"' : ''}>${plantSVG(x, y, st, FLOWER_COL[i])}</g>`;
+    s += `<text x="${x}" y="${y + 18}" text-anchor="middle" font-size="10.5" font-weight="${isT ? 700 : 500}" fill="${isT ? '#2747C7' : '#56655F'}">${isT ? 'сегодня' : 'день ' + (i + 1)}</text>`;
+  });
+  if (G.flowers >= 3) s += butterfly(170, 34, '#FFB547');
+  if (G.flowers >= 6) s += butterfly(252, 150, '#B98CFF');
+  return s + '</g></svg>';
+}
+function gardenCaption(p) {
+  const G = gardenInfo(p);
+  if (G.day > 10) return `Курс завершён: ${G.grown} ${plural(G.grown, 'растение', 'растения', 'растений')}, ${G.flowers} ${plural(G.flowers, 'цветок', 'цветка', 'цветков')}.`;
+  return `День ${Math.max(1, G.day)} из 10 · ${G.flowers} ${plural(G.flowers, 'цветок', 'цветка', 'цветков')}`;
+}
+
+// ---------- Главная: цифра дня и занятие ----------
+function renderToday(p) {
+  const t = todayIso(), mv = kMoves(p, t), goal = goalFor(p, t), yest = kMoves(p, yIso());
+  const plan = todayPlan(p), ks = p.kSess && p.kSess.date === t ? p.kSess.i : 0, done = ks >= plan.length;
+  $('#today-card').innerHTML = `<div class="row between"><span class="small muted">${esc(p.name)} · ${courseDay(p) > 10 ? 'курс завершён' : `день ${Math.max(1, courseDay(p))} из 10`}</span>${p.example ? '<span class="chip example">пример</span>' : ''}</div>
+    <div class="today">${dayRing(mv, goal)}
+      <div class="stack" style="gap:4px"><h2>${mv >= goal ? 'Цель дня выполнена' : 'Движений кистью сегодня'}</h2>
+      <p class="muted small">${yest ? `вчера ${yest} · ` : ''}${days7Count(p)} из 7 дней с кистью</p>
+      ${p.goal ? `<button class="linkish" type="button" data-go="family">Цель курса: ${esc(p.goal.t)}</button>` : '<button class="linkish" type="button" data-go="family">Выбрать цель курса</button>'}</div></div>
+    <div class="row between"><h3>Занятие на сегодня</h3><span class="chip ${done ? 'good' : ''}">${done ? 'выполнено ✓' : `около ${planMin(plan)} мин`}</span></div>
+    <div class="plan">${plan.map((x, i) => `<div class="plan-i${i < ks && !done ? ' done' : done ? ' done' : ''}"><span class="pic">${HICON[x.id]}</span><span>${esc(HG[x.id].name)}</span><span class="muted small num">${i < ks || done ? '✓' : minTxt(x.dur) + ' мин'}</span></div>`).join('')}</div>
+    <button class="btn primary block" type="button" id="sess-go">${done ? 'Ещё одно занятие' : ks ? `Продолжить: игра ${ks + 1} из ${plan.length}` : 'Начать занятие'}</button>
+    <p class="muted small">Игры подряд, между ними отдых с дыханием. Состав зависит от этапа кисти и меняется через день.</p>`;
+  $('#sess-go').addEventListener('click', () => openSession(done));
+  $('#garden-card').innerHTML = `<div class="row between"><h2>Сад курса</h2><span class="chip good">${esc(gardenCaption(p))}</span></div><div class="garden">${gardenSVG(p, false)}</div>
+    <p class="muted small">Каждое засчитанное движение в любой игре поливает растение сегодняшнего дня. Цель дня выполнена — растение цветёт.</p>`;
+}
+
+// ---------- Занятие: игры подряд с отдыхом ----------
+const SS = { on: false, plan: [], i: 0, src: 'camera', res: [], timer: 0 };
+const PRAISE = ['Каждая попытка укрепляет связь мозга и руки.', 'Хорошая работа. Рука отдыхает, мозг запоминает движение.', 'Сделано. Небольшие шаги каждый день дают результат.', 'Спокойно. Вдох через нос, медленный выдох.'];
+function clearSess() { clearInterval(SS.timer); SS.timer = 0; }
+function endSession() { clearSess(); SS.on = false; $('#g-sess').hidden = true; }
+function renderSessBar() {
+  const bar = $('#g-sess'); if (!SS.on) { bar.hidden = true; return; }
+  const n = SS.plan.length; bar.hidden = false;
+  $('#g-sess-dots').innerHTML = SS.plan.map((x, i) => `<i class="${i < SS.i ? 'done' : i === SS.i ? 'on' : ''}" title="${esc(HG[x.id].name)}"></i>`).join('');
+  $('#g-sess-t').textContent = SS.i < n ? `Занятие · игра ${SS.i + 1} из ${n}: «${HG[SS.plan[SS.i].id].name}»` : 'Занятие выполнено';
+}
+function sessHead() {
+  const x = SS.plan[SS.i], g = HG[x.id];
+  $('#h-game').textContent = g.name; $('#game-how').textContent = g.how; renderSidePick();
+}
+function openSession(again) {
+  stopGame(); endSession();
+  const p = cur(), t = todayIso(), plan = todayPlan(p), ks = !again && p.kSess && p.kSess.date === t ? p.kSess.i : 0;
+  Object.assign(SS, { on: true, plan, i: ks < plan.length ? ks : 0, res: [] }); $('#gstage').hidden = false;
+  GE.id = plan[SS.i].id;
+  const first = HG[GE.id], desk = plan.every(x => HG[x.id].desk || x.id === 'car');
+  $('#h-game').textContent = 'Занятие на сегодня';
+  $('#game-how').textContent = `${plan.map(x => `«${HG[x.id].name}» ${minTxt(x.dur)} мин`).join(', ')}. Между играми ${SESS_REST} секунд отдыха с дыханием, перед каждой игрой короткая проверка кадра. Закончить можно в любой момент: сделанное сохранится.`;
+  $('#g-setup').innerHTML = SETUP[first.view || 'palm'] + (plan.some(x => x.id === 'wipe') ? '<p class="small"><b>Для «Чистого стола»:</b> под кистью полотенце или салфетка, чтобы рука скользила.</p>' : '');
+  $('#g-dur').hidden = true; $('#g-gain-wrap').hidden = true; $('#g-mode-wrap').hidden = !desk;
+  $('#game-src [data-gsrc="touch"]').hidden = true; $('#game-src [data-gsrc="camera"]').textContent = 'Начать занятие с камерой';
+  setMode('self');
+  $('#game-intro').hidden = false; $('#game-controls').hidden = true; $('#game-result').hidden = true;
+  setupCanvas(0.75); GE.src = 'touch'; GE.game = makeGame(GE.id, p); GE.game.demoObjects(); GE.parts = []; GE.clock = 0;
+  GE.view = null; const K = gcv.height; GE.game.bg(gx, false); GE.game.draw(gx, K, { lm: null });
+  gHud(); banner('Занятие: игры подряд', true); renderSessBar();
+  show('game');
+}
+function sessAfterGame(r) {
+  const p = cur();
+  if (!r.demo && r.reps + r.misses > 0) saveResult(r);
+  SS.res.push(r); SS.i++;
+  if (!r.demo) { p.kSess = { date: todayIso(), i: SS.i }; saveStore(); }
+  if (SS.i >= SS.plan.length) { sessDone(); return; }
+  const nx = SS.plan[SS.i], ng = HG[nx.id], restS = r.demo ? 5 : SESS_REST;
+  const box = $('#game-result');
+  box.innerHTML = `<div class="row between"><h2>«${esc(HG[r.id].name)}» готово</h2><span class="chip ${r.reps ? 'good' : ''}">${r.reps ? '+' + mvWord(r.reps) : 'попытки — тоже тренировка'}</span></div>
+    <p>${esc(PRAISE[(SS.i - 1) % PRAISE.length])}</p>
+    <div class="breath-wrap" aria-hidden="true"><div class="breath-c" id="br-c"></div></div>
+    <p class="breath-t" id="br-t" role="status">Отдых. Вдох…</p>
+    <p class="muted small" id="br-next">Дальше «${esc(ng.name)}» через ${restS} с</p>
+    <div class="row"><button class="btn primary" style="flex:1" type="button" id="br-go">Дальше сейчас</button><button class="btn secondary" style="flex:1" type="button" id="br-end">Закончить занятие</button></div>`;
+  box.hidden = false; $('#game-controls').hidden = true; $('#game-intro').hidden = true; $('#gstage').hidden = true;
+  GE.id = nx.id; sessHead(); window.scrollTo(0, 0); $('#h-game').textContent = `Отдых, дальше «${ng.name}»`; renderSessBar();
+  $('#br-go').addEventListener('click', sessGo); $('#br-end').addEventListener('click', sessDone);
+  say(`Отдых. Вдох и медленный выдох. Дальше ${ng.name}`); startAmbient();
+  const t0 = performance.now(), circ = $('#br-c');
+  const step = () => {
+    const el = (performance.now() - t0) / 1000, inhale = el % 10 < 4, left = Math.ceil(restS - el);
+    if (circ.classList.contains('in') !== inhale) { circ.classList.toggle('in', inhale); setText($('#br-t'), inhale ? 'Вдох через нос…' : 'Медленный выдох…'); }
+    setText($('#br-next'), `Дальше «${ng.name}» через ${Math.max(0, left)} с`);
+    if (el >= restS) sessGo();
+  };
+  clearSess(); SS.timer = setInterval(step, 200); step();
+}
+function sessGo() {
+  clearSess(); if (!SS.on) return; startGame(SS.src);
+  requestAnimationFrame(() => { const st = $('#gstage'), top = st.getBoundingClientRect().top + window.scrollY - ($('.top').offsetHeight || 0) - 8; window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); });
+}
+function sessDone() {
+  clearSess(); stopGame();
+  const p = cur(), t = todayIso(), demo = SS.res.some(r => r.demo), mv = kMoves(p, t), add = SS.res.reduce((a, r) => a + r.reps, 0), goal = goalFor(p, t), yest = kMoves(p, yIso());
+  const full = SS.i >= SS.plan.length, hint = (SS.res.find(r => r.hint !== 'good') || {}).hint;
+  SS.on = false; renderSessBar(); $('#g-sess').hidden = true; stopAmbient();
+  $('#h-game').textContent = 'Занятие на сегодня'; $('#game-goal').textContent = ''; $('#game-how').textContent = '';
+  const box = $('#game-result');
+  box.innerHTML = `<div class="row between"><h2>${full ? 'Занятие выполнено' : 'На сегодня хватит'}</h2>${demo ? '<span class="chip example">Демо, не сохраняется</span>' : ''}</div>
+    <div class="today">${dayRing(mv, goal)}<div class="stack" style="gap:4px"><b>${demo ? 'В демо движения не идут в дозу' : `+${mvWord(add)} за занятие`}</b>
+      <p class="muted small">${demo ? 'Так выглядит занятие с камерой.' : mv >= goal ? 'Цель дня выполнена: сегодняшнее растение цветёт.' : yest && mv > yest ? `Больше, чем вчера (${yest}).` : 'Каждое движение поливает сад курса.'}</p></div></div>
+    <div class="garden">${gardenSVG(p, !demo && add > 0)}</div>
+    <div class="stack small">${SS.res.map(r => `<div class="row between"><span>«${esc(HG[r.id].name)}»</span><span class="chip ${r.reps ? 'good' : ''}">${r.reps ? mvWord(r.reps) : 'попытки'}</span></div>`).join('')}</div>
+    ${hint ? `<div class="hint">${esc(HINTS[hint])}</div>` : ''}
+    <div class="row"><button class="btn primary" style="flex:1" type="button" id="sd-share">Отправить семье</button><button class="btn secondary" style="flex:1" type="button" data-go="home">На главную</button></div>`;
+  box.hidden = false; $('#game-controls').hidden = true; $('#game-intro').hidden = true; $('#gstage').hidden = true;
+  $('#sd-share').addEventListener('click', shareFamily);
+  say(demo ? 'Демо занятия завершено' : full ? `Занятие выполнено. Сегодня ${mvWord(mv)}` : `Сегодня ${mvWord(mv)}. Хорошая работа`);
+  if (!demo && full) sfx('level');
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ---------- Для семьи: цель курса, прогресс, как помогать ----------
+const GOALS = {
+  cup: { t: 'Взять чашку со стола и удержать', skills: [['squeeze', 'Сжать кисть'], ['wrist', 'Поднять кисть'], ['wipe', 'Дотянуться рукой до чашки']] },
+  spoon: { t: 'Держать ложку во время еды', skills: [['squeeze', 'Сжать кисть'], ['wrist', 'Удержать кисть приподнятой'], ['car', 'Отдельные пальцы']] },
+  towel: { t: 'Вытереть стол полотенцем', skills: [['wipe', 'Скольжение руки по столу'], ['squeeze', 'Удержать полотенце'], ['wrist', 'Поднять кисть']] },
+  button: { t: 'Застегнуть пуговицу', skills: [['berries', 'Щипок пальцами'], ['car', 'Отдельные пальцы'], ['piano', 'Пальцы по одному']] }
+};
+const HELP_RULES = [
+  'Сначала дайте пациенту 2–3 секунды попробовать самому. Помогайте только «доделать» движение.',
+  'Двигайте медленно и плавно, без рывков. Движение не должно вызывать боли.',
+  'Не тяните за поражённую руку и не поднимайте её за кисть: плечо легко травмировать. Поддерживайте руку под локтем и под запястьем.',
+  'Если пальцы или кисть сильно сжимаются, остановитесь, подождите и медленно расправьте их, без силы.',
+  'Держите свою руку сбоку или снизу, чтобы камера видела кисть пациента сверху.',
+  'Хвалите за попытку, а не только за результат. Маленькое движение сегодня — уже работа.',
+  'Лучше 6–7 минут каждый день, чем долго раз в неделю. Если пациент устал, закончите занятие.'
+];
+const ASSIST_TIPS = {
+  sprout: 'Подложите ладонь под запястье пациента. На «Пробуйте» повторите команду и подождите 2–3 секунды. Можно легко коснуться предплечья, подсказывая, какая мышца работает. На «Отдых» уберите руку.',
+  squeeze: 'Поддержите запястье снизу, чтобы кисть не провисала, пальцы пациента сверху не закрывайте. Если за 2–3 секунды сжатие не началось, мягко помогите согнуть пальцы, затем дайте удержать самому. После каждого сжатия помогите медленно раскрыть кисть.',
+  wrist: 'Одной рукой придержите предплечье пациента на столе чуть выше запястья. Другой рукой снизу под ладонью помогайте поднимать кисть вместе с его попыткой и так же медленно опускайте. Не поднимайте за пальцы.',
+  wipe: 'Поддерживайте руку пациента под локтем и ведите её к пятну вместе с ним, медленно. Кисть пациента оставьте открытой сверху, чтобы камера её видела. Плечо вперёд не тяните.',
+  car: 'Придерживайте остальные пальцы у основания, чтобы они лежали на столе. Нужный палец пациент поднимает сам; если не получается, слегка помогите снизу и дайте удержать.'
+};
+function skillProg(id, st) {
+  if (!st || !st.plays) return 0;
+  if (id === 'wipe') return clamp(((st.R || 0.12) - 0.06) / 0.34, 0.05, 1);
+  if (id === 'apples') return clamp(st.openT || 0.3, 0.05, 1);
+  return clamp((st.level || 1) / 6, 0.05, 1);
+}
+function familyText(p) {
+  const t = todayIso(), G = gardenInfo(p), mv = kMoves(p, t), yest = kMoves(p, yIso()), day = courseDay(p);
+  const L = [`TURA · кисть · ${p.name}`];
+  L.push(day > 10 ? 'Курс завершён.' : `День курса ${Math.max(1, day)} из 10.`);
+  L.push(`Сегодня ${mvWord(mv)} поражённой кистью${yest ? ` (вчера ${yest})` : ''}.`);
+  L.push(`Сад курса: ${G.grown} ${plural(G.grown, 'растение', 'растения', 'растений')}, ${G.flowers} ${plural(G.flowers, 'цветок', 'цветка', 'цветков')}.`);
+  if (p.goal) L.push(`Цель курса: ${p.goal.t}.`);
+  return L.join('\n');
+}
+async function shareFamily() {
+  const text = familyText(cur());
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); toast('Текст скопирован: вставьте его в WhatsApp'); } catch (e) { toast('Не получилось скопировать текст'); }
+}
+function renderFamily() {
+  const p = cur(), g = p.goal, t = todayIso(), mv = kMoves(p, t), goal = goalFor(p, t);
+  const skills = g ? (GOALS[g.k] ? GOALS[g.k].skills : [...new Set(todayPlan(p).map(x => x.id))].map(id => [id, HG[id].goal])) : [];
+  $('#fam-goal').innerHTML = `<h2>Цель курса в жизни</h2>
+    <p class="muted small">Одна понятная цель на 10 дней. Её выбирает инструктор вместе с пациентом и семьёй. Игры тренируют движения, из которых она складывается.</p>
+    <label>Цель<select id="fg-sel"><option value="">— не выбрана —</option>${Object.entries(GOALS).map(([k, v]) => `<option value="${k}"${g && g.k === k ? ' selected' : ''}>${esc(v.t)}</option>`).join('')}<option value="custom"${g && g.k === 'custom' ? ' selected' : ''}>Своя цель…</option></select></label>
+    <label id="fg-own-wrap"${g && g.k === 'custom' ? '' : ' hidden'}>Своими словами<input type="text" id="fg-own" maxlength="80" value="${g && g.k === 'custom' ? esc(g.t) : ''}" placeholder="Например: открыть дверцу шкафа"></label>
+    ${skills.length ? `<h3>Что для этого тренируем</h3><div class="stack">${skills.map(([id, what]) => { const st = hs(p, id); return `<button class="skill" type="button" data-game="${id}"><span class="pic">${HICON[id]}</span><span class="sk-t"><b>${esc(what)}</b><span class="muted small">«${esc(HG[id].name)}» · ${st.plays ? esc(levelText(id, st)) : 'ещё не играли'}</span><span class="progress"><i style="width:${Math.round(skillProg(id, st) * 100)}%"></i></span></span></button>`; }).join('')}</div>` : ''}`;
+  const sel = $('#fg-sel');
+  sel.addEventListener('change', () => {
+    const k = sel.value;
+    if (!k) delete p.goal; else if (k === 'custom') { $('#fg-own-wrap').hidden = false; $('#fg-own').focus(); return; } else p.goal = { k, t: GOALS[k].t };
+    saveStore(); renderFamily();
+  });
+  $('#fg-own').addEventListener('change', e => { const v = e.target.value.trim(); if (v) { p.goal = { k: 'custom', t: v }; saveStore(); renderFamily(); } });
+  $$('#fam-goal [data-game]').forEach(b => b.addEventListener('click', () => openGame(b.dataset.game)));
+  const days = [...Array(7)].map((_, i) => iso(addDays(new Date(), i - 6))), vals = days.map(d => kMoves(p, d)), mx = Math.max(goal, ...vals, 1);
+  $('#fam-progress').innerHTML = `<h2>Прогресс</h2>
+    <div class="today">${dayRing(mv, goal)}<div class="stack" style="gap:4px"><b>${mv >= goal ? 'Цель дня выполнена' : 'Движений кистью сегодня'}</b><p class="muted small">Цифра дня: сколько движений поражённой кистью засчитали игры сегодня. Цель дня растёт вместе с пациентом.</p></div></div>
+    <div class="bars" role="img" aria-label="Движения кистью за 7 дней: ${vals.join(', ')}">${days.map((d, i) => `<div class="b${d === t ? ' t' : ''}"><span class="num">${vals[i] || ''}</span><div class="col"><i style="height:${Math.max(vals[i] ? 4 : 0, Math.round(vals[i] / mx * 100))}%"></i></div><small>${esc(fromIso(d).toLocaleDateString('ru-RU', { weekday: 'short' }))}</small></div>`).join('')}</div>
+    <div class="row between"><h3>Сад курса</h3><span class="chip good">${esc(gardenCaption(p))}</span></div><div class="garden">${gardenSVG(p, false)}</div>
+    <button class="btn primary block" type="button" id="fam-share">Отправить семье в WhatsApp</button>`;
+  $('#fam-share').addEventListener('click', shareFamily);
+  $('#fam-help').innerHTML = `<h2>Как помогать</h2><ul class="rules">${HELP_RULES.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+    <h3>Режим «С помощью» по играм</h3><p class="muted small">Перед игрой выберите «Кто двигает: С помощью». Во время игры подсказка для помощника будет под экраном.</p>
+    <div class="stack">${Object.entries(ASSIST_TIPS).map(([id, tip]) => `<details class="det"><summary>${HICON[id]}<span>${esc(HG[id].name)}</span></summary><p class="small">${esc(tip)}</p></details>`).join('')}</div>
+    <p class="safety">Остановитесь, если появилась боль, сильная усталость, головокружение или кисть начала сильно сжиматься. Сообщите инструктору TURA.</p>`;
+}
+function renderAssistTip() {
+  const box = $('#g-assist'), on = GE.mode === 'assist' && ASSIST_TIPS[GE.id] && (GE.running || !$('#game-intro').hidden);
+  box.hidden = !on; if (on) box.innerHTML = `<b>Помощнику:</b> ${esc(ASSIST_TIPS[GE.id])}`;
+}
+
+// ---------- Спокойный звук и отклик на микродвижение ----------
+// Тихий фон «дышит» примерно 6 раз в минуту; тон усилия поднимается вместе с движением, на каждой четверти — мягкий колокольчик.
+const AMB = { n: null };
+function startAmbient() {
+  if (!soundOn || AMB.n) return;
+  try {
+    const a = audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(), t = a.currentTime;
+    const out = a.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.03, t + 3); out.connect(a.destination);
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 800; lp.connect(out);
+    const br = a.createGain(); br.gain.value = 0.7; br.connect(lp);
+    const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.1; lg.gain.value = 0.3; lfo.connect(lg); lg.connect(br.gain); lfo.start();
+    const osc = [[130.81, 0.5], [196, 0.35], [261.63, 0.22], [392, 0.1]].map(([f, v], i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; o.detune.value = i % 2 ? 5 : -5; g.gain.value = v; o.connect(g); g.connect(br); o.start(); return o; });
+    const to = a.createOscillator(), tg = a.createGain(), tl = a.createBiquadFilter(); to.type = 'sine'; to.frequency.value = 220; tg.gain.value = 0; tl.type = 'lowpass'; tl.frequency.value = 1400; to.connect(tg); tg.connect(tl); tl.connect(a.destination); to.start();
+    AMB.n = { out, osc: [...osc, lfo, to], tg, to };
+  } catch (e) { AMB.n = null; }
+}
+function stopAmbient() {
+  const n = AMB.n; if (!n) return; AMB.n = null;
+  try { const t = audioCtx.currentTime; n.out.gain.cancelScheduledValues(t); n.out.gain.setTargetAtTime(0.0001, t, 0.35); n.tg.gain.setTargetAtTime(0, t, 0.08); n.osc.forEach(o => o.stop(t + 2)); } catch (e) { }
+}
+function microTone(u) {
+  const n = AMB.n; if (!n) return;
+  try { const t = audioCtx.currentTime; n.tg.gain.setTargetAtTime(u > 0.04 ? 0.015 + 0.045 * u : 0, t, 0.1); n.to.frequency.setTargetAtTime(196 * Math.pow(2, u), t, 0.1); } catch (e) { }
+}
+function microStep(dt, inp) {
+  const u0 = GE.phase === 'play' && !GE.paused && inp.ok && GE.game.micro ? GE.game.micro(inp) : 0;
+  GE.micro = approach(GE.micro || 0, u0, dt, 0.12); const u = GE.micro;
+  microTone(u);
+  if (u >= (GE.mStep + 1) * 0.25 && GE.mStep < 4) { GE.mStep++; sfx('chime', GE.mStep); }
+  else if (GE.mStep > 0 && u < GE.mStep * 0.25 - 0.12) GE.mStep--;
+  if (u > 0.08 && inp.lm && Math.random() < u * 30 * dt) {
+    const c = palmDispC(inp.lm);
+    addPart({ type: 'dot', x: c.x + rnd(-0.05, 0.05), y: c.y + rnd(-0.03, 0.03), vx: rnd(-0.05, 0.05), vy: rnd(-0.25, -0.1), g: -0.05, color: pickOne(['#FFE38A', '#FFFFFF', '#BFF5D2']), size: rnd(0.004, 0.008), life: rnd(0.6, 1.1) });
+  }
+}
+function palmDispC(lm) { const ps = [0, 5, 9, 13, 17].map(i => dispH(lm, i)); return { x: avg(ps.map(p => p.x)), y: avg(ps.map(p => p.y)) }; }
+function drawMicro(c, K, inp) {
+  const u = GE.micro; if (!(u > 0.04) || !inp.lm) return;
+  const p = palmDispC(inp.lm), r = (0.06 + 0.1 * u) * K, g = c.createRadialGradient(p.x * K, p.y * K, 0, p.x * K, p.y * K, r);
+  g.addColorStop(0, `rgba(255,226,140,${(0.18 + 0.4 * u).toFixed(2)})`); g.addColorStop(1, 'rgba(255,226,140,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(p.x * K, p.y * K, r, 0, Math.PI * 2); c.fill();
+}
 
 // ================== Старт ==================
 if (FRAMED) { $$('.live-note').forEach(n => n.hidden = false); $$('a.mode[href^="https"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); }
