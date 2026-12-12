@@ -189,6 +189,8 @@ input[type="text"],input[type="number"],input[type="date"],select{border:1px sol
 .setup svg{width:100%;height:auto;display:block}
 .setup ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14.5px}
 .setup h3{margin:0;font-size:15px}
+.group-h{margin:14px 2px 2px;font-size:15px;font-weight:700;color:var(--ink)}
+.group-h small{display:block;font-weight:500;color:var(--muted);font-size:13.5px}
 #g-flip{justify-self:start;font-size:14px}
 .g-check{display:grid;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;font-size:15px}
 .g-check b{font-size:14px}
@@ -230,6 +232,11 @@ input[type="text"],input[type="number"],input[type="date"],select{border:1px sol
   <div class="stack" id="game-intro">
     <div class="setup" id="g-setup"></div>
     <div class="seg" id="g-dur" role="group" aria-label="Длительность раунда"><button type="button" data-dur="60" aria-pressed="true">1 мин</button><button type="button" data-dur="90" aria-pressed="false">1,5 мин</button><button type="button" data-dur="120" aria-pressed="false">2 мин</button></div>
+    <div class="stack" id="g-mode-wrap" hidden>
+      <span class="small muted">Кто двигает</span>
+      <div class="seg" id="g-mode" role="group" aria-label="Кто двигает"><button type="button" data-mode="self" aria-pressed="true">Сам</button><button type="button" data-mode="assist" aria-pressed="false">С помощью</button><button type="button" data-mode="mirror" aria-pressed="false">Зеркало</button></div>
+      <p class="muted small" id="g-mode-note"></p>
+    </div>
     <div class="stack" id="g-gain-wrap">
       <span class="small muted">Размах руки</span>
       <div class="seg" id="g-gain" role="group" aria-label="Размах руки"><button type="button" data-gain="2.4" aria-pressed="false">Малый: кисть почти на месте</button><button type="button" data-gain="1.5" aria-pressed="true">Обычный</button></div>
@@ -331,14 +338,26 @@ const sideName = s => s === 'L' ? 'левая' : 'правая';
 const sideGen = s => s === 'L' ? 'левой' : 'правой';
 
 // ================== Каталог ==================
-const HG_IDS = ['apples', 'berries', 'piano', 'car'];
+const HG_GROUPS = [
+  { t: 'Рука на парте', d: 'Плегия и глубокий парез: ладонь лежит на столе, засчитываются и следы движения', ids: ['sprout', 'squeeze', 'wrist', 'wipe'] },
+  { t: 'Когда появится разгибание пальцев', d: 'Ладонь на столе, отдельные пальцы', ids: ['car'] },
+  { t: 'Позже: кисть поднята над столом', d: 'Для поздних этапов, когда кисть держится на весу', ids: ['apples', 'berries', 'piano'] }];
+const HG_IDS = HG_GROUPS.flatMap(g => g.ids);
 const HG = {
+  sprout: { name: 'Росток', goal: 'Любое движение кисти по команде: самый ранний этап', how: 'Ладонь лежит на столе. Когда на экране «Пробуйте», попытайтесь сжать пальцы (на следующих уровнях — поднять кисть или разогнуть пальцы). Игра замечает даже следы движения и выращивает росток. Когда «Отдых», рука лежит спокойно.', unit: ['попытка', 'попытки', 'попыток'], cursor: false, view: 'table', desk: true },
+  squeeze: { name: 'Сок', goal: 'Сжать кисть до нужной силы, удержать и расслабить', how: 'Ладонь на столе. Сначала калибровка: дважды сожмите кисть как можно сильнее. Потом сжимайте до отметки на шкале, держите, пока стакан наполняется, и расслабляйте кисть. Быстрое расслабление тоже даёт очки.', unit: ['сжатие', 'сжатия', 'сжатий'], cursor: false, view: 'table', desk: true },
+  wrist: { name: 'Шлагбаум', goal: 'Подъём кисти в запястье, предплечье лежит на столе', how: 'Предплечье на столе, кисть лежит ладонью вниз. Сначала калибровка: дважды поднимите кисть как можно выше. Потом поднимайте до отметки и держите: шлагбаум поднимется, машинка проедет. Затем опустите кисть.', unit: ['подъём', 'подъёма', 'подъёмов'], cursor: false, view: 'table', desk: true },
+  wipe: { name: 'Чистый стол', goal: 'Скольжение руки по столу: плечо и локоть без веса руки', how: 'Под кистью полотенце или салфетка, чтобы рука скользила. Ведите руку к грязному пятну и трите, пока оно не исчезнет. Если получается, пятна появляются всё дальше.', unit: ['пятно', 'пятна', 'пятен'], cursor: false, view: 'table', desk: true },
   apples: { name: 'Яблоки', goal: 'Сжать кулак и полностью раскрыть кисть', how: 'Сидя у стола, телефон или планшет спереди на 50–70 см. Поднимите поражённую кисть ладонью к камере. Наведите кисть на яблоко и сожмите кулак: яблоко у вас в руке. Перенесите его к корзине и раскройте ладонь. Яблоко упадёт, только если пальцы раскрыты достаточно.', unit: ['яблоко', 'яблока', 'яблок'], cursor: true },
   berries: { name: 'Ягоды', goal: 'Щипок: большой палец к указательному и другим пальцам', how: 'Ладонь к камере на 50–70 см. Наведите кисть на ягоду и сведите кончики большого и нужного пальца. Цвет ягоды подсказывает палец. Если схватить ягоду всей кистью, она помнётся.', unit: ['ягода', 'ягоды', 'ягод'], cursor: true },
   piano: { name: 'Пианино', goal: 'Отдельные движения пальцев', how: 'Локоть на столе, кисть ладонью к камере, пальцы вверх. Когда нота доходит до линии, согните палец своей дорожки. Соседние пальцы держите неподвижно: чистое нажатие даёт полные очки.', unit: ['нота', 'ноты', 'нот'], cursor: false },
   car: { name: 'Машинка', goal: 'Подъём одного пальца точно до заданного уровня', how: 'Предплечье и ладонь лежат на столе, пальцы смотрят на экран. Под палец подъезжает машинка. Поднимайте только этот палец: машинка едет вверх по линейке справа. Сначала калибровка: дважды поднимите палец как можно выше — это 5-й этаж. Потом доводите машинку до отмеченного этажа и задерживайте, пока она не припаркуется. Остальные пальцы всё время лежат на столе.', unit: ['машинка', 'машинки', 'машинок'], cursor: false, view: 'table' }
 };
 const HICON = {
+  sprout: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><path d="M11 26h18l-3 10H14z" fill="#B5652E"/><path d="M20 26V12" stroke="#4BA34A" stroke-width="2.4"/><ellipse cx="14.5" cy="16" rx="6" ry="3" transform="rotate(25 14.5 16)" fill="#5FD38A"/><ellipse cx="25.5" cy="12" rx="6" ry="3" transform="rotate(-25 25.5 12)" fill="#5FD38A"/></svg>',
+  squeeze: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="15" cy="17" r="9" fill="#FF9A1F"/><ellipse cx="18" cy="8.5" rx="4" ry="1.8" fill="#4BA34A"/><path d="M25 20h10l-2 16h-6z" fill="none" stroke="#56655F" stroke-width="1.6"/><path d="M26 28h8l-1 8h-6z" fill="#FFB547"/></svg>',
+  wrist: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><rect x="6" y="20" width="5" height="14" fill="#56655F"/><g transform="rotate(-40 8.5 22)"><rect x="9" y="20" width="7" height="4" fill="#F0443A"/><rect x="16" y="20" width="7" height="4" fill="#fff" stroke="#ccc" stroke-width=".5"/><rect x="23" y="20" width="7" height="4" fill="#F0443A"/></g><rect x="20" y="28" width="15" height="6" rx="2" fill="#2F6BFF"/><circle cx="24" cy="35" r="2" fill="#1C2228"/><circle cx="31" cy="35" r="2" fill="#1C2228"/></svg>',
+  wipe: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><ellipse cx="24" cy="26" rx="10" ry="7" fill="#5B3A1A" opacity=".75"/><rect x="6" y="9" width="17" height="11" rx="3" fill="#FFD65A" stroke="#C79A1E" stroke-width="1.4"/><path d="M8 24q4 3 9 0" stroke="#BFE9FF" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
   apples: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="23" r="12" fill="#E8453C"/><circle cx="15.5" cy="18.5" r="3.2" fill="#fff" opacity=".35"/><path d="M20 11c0-3 1-5 3-6" stroke="#7A4A1E" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="26" cy="9.5" rx="5" ry="2.3" transform="rotate(-25 26 9.5)" fill="#4BA34A"/></svg>',
   berries: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="13" cy="24" r="7" fill="#FF6B5E"/><circle cx="25" cy="27" r="7" fill="#7DA6FF"/><circle cx="21" cy="15" r="6" fill="#5FD38A"/><path d="M21 9l2-5M13 17l-2-4" stroke="#3E8A22" stroke-width="2" stroke-linecap="round"/></svg>',
   piano: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><rect x="5" y="8" width="30" height="24" rx="3" fill="#fff" stroke="#14201C" stroke-width="1.6"/><path d="M12.5 8v24M20 8v24M27.5 8v24" stroke="#14201C" stroke-width="1.2"/><rect x="10.5" y="8" width="4" height="13" fill="#14201C"/><rect x="18" y="8" width="4" height="13" fill="#14201C"/><rect x="25.5" y="8" width="4" height="13" fill="#14201C"/></svg>',
@@ -357,10 +376,13 @@ const HINTS = {
   fist: 'Берите ягоду кончиками пальцев, остальные пальцы держите раскрытыми.',
   mass: 'Сгибайте только палец своей дорожки, соседние держите неподвижно.',
   lift: 'Поднимайте только палец с машинкой, остальные пальцы лежат на столе.',
+  relax: 'После каждого сжатия расслабляйте кисть: так легче следующее движение и меньше спастика.',
+  small: 'Движение пока маленькое, это нормально. Важна каждая попытка: повторяйте каждый день.',
+  restmove: 'В паузах рука лежит спокойно: двигайтесь только по команде «Пробуйте».',
   easy: 'Двигайтесь плавно и до конца. Игра сама снизила уровень.',
   good: 'Хорошая игра: движения полные и чистые. Продолжайте.'
 };
-const FLAG_NAMES = { open: 'неполное раскрытие кисти', close: 'слабое сжатие', fist: 'щипок всей кистью', mass: 'двигаются соседние пальцы', lift: 'поднимались другие пальцы', easy: 'много промахов' };
+const FLAG_NAMES = { open: 'неполное раскрытие кисти', close: 'слабое сжатие', fist: 'щипок всей кистью', mass: 'двигаются соседние пальцы', lift: 'поднимались другие пальцы', relax: 'долгое расслабление', small: 'малая амплитуда', restmove: 'движения в паузах', easy: 'много промахов' };
 const SETUP = {
   palm: `<h3>Как поставить камеру</h3>
 <svg viewBox="0 0 320 150" role="img" aria-label="Сбоку: планшет на подставке, локоть на столе, кисть поднята ладонью к экрану">
@@ -492,7 +514,7 @@ function handFeatures(w, lab) {
   let nv = cr3(v3(w[5], w[0]), v3(w[17], w[0])); const nn = n3(nv) || 1; nv = { x: nv.x / nn, y: nv.y / nn, z: nv.z / nn };
   if (lab === 'Right') nv = { x: -nv.x, y: -nv.y, z: -nv.z };
   const E = FINGERS.map(f => { const u = v3(w[f.tip], w[f.mcp]), ul = n3(u) || 1; return deg(Math.asin(clamp((u.x * nv.x + u.y * nv.y + u.z * nv.z) / ul, -1, 1))); });
-  return { o, g, F, pinch, E };
+  return { o, g, F, pinch, E, A3: unit3(v3(w[9], w[0])), N3: nv };
 }
 // Экранные координаты точки: зеркало для фронтальной камеры и приближение кисти (GE.view) в «Машинке»
 // Кончик пальца относительно его основания в системе ладони на изображении, в длинах ладони
@@ -515,9 +537,10 @@ function realSide(lab) {
 }
 function pickHand(res) {
   const L = (res && res.landmarks) || []; if (!L.length) return null;
-  const H = res.handedness || res.handednesses || [], W = res.worldLandmarks || [], side = cur().side;
+  const H = res.handedness || res.handednesses || [], W = res.worldLandmarks || [], side = playSide();
   const sides = L.map((lm, i) => realSide(H[i] && H[i][0] && H[i][0].categoryName));
   let best = sides.findIndex((r, i) => r === side && W[i]);
+  if (best >= 0 && GE.lastWrist && sides.filter(r => r === side).length > 1) { let bd = 9; L.forEach((lm, i) => { if (sides[i] !== side || !W[i]) return; const d = Math.hypot(lm[0].x - GE.lastWrist.x, lm[0].y - GE.lastWrist.y); if (d < bd) { bd = d; best = i; } }); }
   if (L.length > 1 && best >= 0) { GE.votes.push(side); if (GE.votes.length > 20) GE.votes.shift(); GE.lastWrist = { x: L[best][0].x, y: L[best][0].y }; return { lm: L[best], w: W[best], lab: H[best][0].categoryName }; }
   else {
     // одна рука (или ни одна не совпала): берём ближайшую к прошлой позиции и решаем по большинству меток за ~0,7 с
@@ -562,6 +585,7 @@ function buildHand(o) {
   const d = v3(tgt, cmc), o1 = addp(addp(cmc, d, 0.38), { x: 0, y: 0, z: -0.18 }), o2 = addp(addp(cmc, d, 0.72), { x: 0, y: 0, z: -0.1 });
   P[1] = cmc; P[2] = lerp3(r1, o1, opp); P[3] = lerp3(r2, o2, opp); P[4] = lerp3(r3, tgt, opp);
   const A = o.aspect, L = o.L;
+  if (o.wrist) { const a = rad(o.wrist), ca = Math.cos(a), sa = Math.sin(a); for (let i = 1; i < 21; i++) { const q = P[i]; P[i] = { x: q.x, y: q.y * ca - q.z * sa, z: q.y * sa + q.z * ca }; } }
   let Q = P.map(q => ({ x: q.x, y: -q.y, z: q.z })); // оси камеры: y вниз, z от камеры
   if (o.pose === 'table') { // ладонь на столе, пальцы к камере, камера сверху-спереди под углом tilt
     const ph = rad(o.tilt ?? 35), cs = Math.cos(ph), sn = Math.sin(ph);
@@ -615,6 +639,8 @@ function touchInput() {
   const pt = GE.ptr, has = pt.x != null, F = [0, 0, 0, 0], E = [0, 0, 0, 0], gm = GE.game;
   if (gm.id === 'piano' && pt.down && pt.x != null) { const k = gm.laneAt(pt.x); if (k != null) F[k] = 120; }
   if (gm.id === 'car' && pt.down && pt.x != null && gm.car) E[gm.car.k] = gm.touchLift(pt); // доля линейки
+  if (gm.touchVal && pt.down && pt.x != null) E[0] = gm.touchVal(pt);
+  if (gm.id === 'sprout') E[0] = pt.down ? 1 : 0;
   return { ok: true, touch: true, g: pt.down ? 0.02 : 1, F, E, pinch: FINGERS.map(() => pt.down ? 0.1 : 1), cursor: has ? { x: pt.x, y: pt.y } : null, lm: null };
 }
 function readInput(dt) {
@@ -639,8 +665,11 @@ function readInput(dt) {
     W.x += a * (q.x - W.x); W.y += a * (q.y - W.y); W.z += a * (q.z - W.z);
   }
   const sl = GE.ema.lm, f = handFeatures(GE.ema.w, lab), D = i => dispH(sl, i);
-  f.T = tipRel(sl);
-  GE.hist.push({ E: f.E, F: f.F, T: f.T }); if (GE.hist.length > 5) GE.hist.shift();
+  f.T = tipRel(sl); f.W = [(sl[9].x - sl[0].x) * GE.aspect, sl[9].y - sl[0].y];
+  f.TD = avg(FINGERS.map(q => Math.hypot((sl[q.tip].x - sl[0].x) * GE.aspect, sl[q.tip].y - sl[0].y)));
+  GE.hist.push({ E: f.E, F: f.F, T: f.T, W: f.W, TD: f.TD }); if (GE.hist.length > 5) GE.hist.shift();
+  f.TD = median(GE.hist.map(h => h.TD));
+  f.W = [median(GE.hist.map(h => h.W[0])), median(GE.hist.map(h => h.W[1]))];
   f.E = [0, 1, 2, 3].map(j => median(GE.hist.map(h => h.E[j]))); f.F = [0, 1, 2, 3].map(j => median(GE.hist.map(h => h.F[j])));
   f.T = [0, 1, 2, 3].map(j => [median(GE.hist.map(h => h.T[j][0])), median(GE.hist.map(h => h.T[j][1]))]);
   const palmC = [0, 5, 9, 13, 17].map(D).reduce((s, p) => ({ x: s.x + p.x / 5, y: s.y + p.y / 5 }), { x: 0, y: 0 });
@@ -1246,10 +1275,352 @@ class CarGame {
     return { id: 'car', score: this.score, reps: this.hits, misses: this.misses, hint, stars: starsFor(this.hits, acc, comp), extra, save: { level: this.level }, bestLift: this.best ? Math.round(this.best * this.stretch * 100) : null };
   }
 }
-function makeGame(id, p) { const st = hs(p, id); return id === 'apples' ? new ApplesGame(p, st) : id === 'berries' ? new BerriesGame(p, st) : id === 'car' ? new CarGame(p, st) : new PianoGame(p, st); }
+// ================== Игры «рука на парте» (плегия и глубокий парез) ==================
+// Предплечье и ладонь лежат на столе ладонью вниз. Камера спереди-сверху. Каждое движение сначала
+// калибруется по самому пациенту (покой и его максимальное усилие), поэтому засчитываются и следы движения.
+// Режимы: «Сам» — двигает поражённая рука; «С помощью» — инструктор или родственник помогает поражённой;
+// «Зеркало» — двигается здоровая рука, а на экране она выглядит как поражённая (зеркальная терапия).
+const MODE_NAMES = { self: 'сам', assist: 'с помощью', mirror: 'зеркало' };
+const playSide = () => { const s = cur().side; return GE.mode === 'mirror' ? (s === 'L' ? 'R' : 'L') : s; };
+const avg = a => a.reduce((s, v) => s + v, 0) / (a.length || 1);
+const unit3 = a => { const n = n3(a) || 1e-9; return { x: a.x / n, y: a.y / n, z: a.z / n }; };
+const dot3 = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+// Канал движения по калибровке: 2D-сдвиг (направление находится само) и 3D-признак, вес — по отношению размаха к шуму
+function calibChan(S, n2, n3_) {
+  const mags = S.map(s => Math.hypot(s.d[0], s.d[1])), th = pct(mags, 0.8);
+  let dir = S.filter((s, i) => mags[i] >= th).reduce((a, s) => [a[0] + s.d[0], a[1] + s.d[1]], [0, 0]);
+  const dl = Math.hypot(dir[0], dir[1]) || 1e-6; dir = [dir[0] / dl, dir[1] / dl];
+  const s2 = S.map(s => s.d[0] * dir[0] + s.d[1] * dir[1]), r2 = pct(s2, 0.9), r3 = pct(S.map(s => s.e), 0.9);
+  const snr2 = r2 / n2, snr3 = r3 / n3_;
+  let w2 = Math.max(0, snr2) ** 2 + 1e-6, w3 = Math.max(0, snr3) ** 2 + 1e-6;
+  // если два способа расходятся (при этом ракурсе 2D-признак может идти немонотонно), остаётся более надёжный
+  // согласие: когда один способ явно видит движение, другой тоже должен показывать движение, а не обратный знак
+  const e3 = S.map(s => s.e), agree = (a, ra, b, rb) => { const idx = a.map((v, i) => i).filter(i => a[i] > 0.15 * ra); return idx.length < 4 ? 1 : idx.filter(i => b[i] > 0.1 * rb).length / idx.length; };
+  const a23 = agree(e3, r3, s2, r2), a32 = agree(s2, r2, e3, r3);
+  if (Math.min(a23, a32) < 0.75) { if (a23 < a32) w2 = 1e-6; else w3 = 1e-6; }
+  return { dir, r2: Math.max(r2, 1e-4), r3: Math.max(r3, 1e-3), w2, w3, snr: Math.max(snr2, snr3) };
+}
+function pearson(a, b) { const n = a.length; if (n < 3) return 1; const ma = avg(a), mb = avg(b); let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < n; i++) { const x = a[i] - ma, y = b[i] - mb; sab += x * y; saa += x * x; sbb += y * y; } return saa && sbb ? sab / Math.sqrt(saa * sbb) : 0; }
+function chanVal(c, d, e) { const s2 = (d[0] * c.dir[0] + d[1] * c.dir[1]) / c.r2, s3 = e / c.r3; return (c.w2 * s2 + c.w3 * s3) / (c.w2 + c.w3); }
+// Признаки относительно положения покоя (оно снимается на проверке кадра)
+function deskFeat(inp) {
+  const R = GE.rest;
+  const dT = FINGERS.map((f, j) => [inp.T[j][0] - R.T[j][0], inp.T[j][1] - R.T[j][1]]);
+  const grip = { d: [(R.TD - inp.TD) / R.palm, 0], e: avg(inp.F) - R.F };
+  const wd = [(inp.W[0] - R.W[0]) / R.palm, (inp.W[1] - R.W[1]) / R.palm];
+  const wrist = { d: wd, e: deg(Math.asin(clamp(dot3(inp.A3, R.N3), -1, 1))) - R.elev };
+  return { dT, grip, wrist, wd };
+}
+function deskIdle(extra) { return Object.assign({ x: 0.4, y: 0.3, L: 0.2, side: playSide(), aspect: GE.aspect, pose: 'table', tilt: 40, flex: [0, 0, 0, 0], wrist: 0 }, extra); }
+function drawVBar(c, K, P, v, t, tol, color, label) {
+  // вертикальная шкала: 0 — покой, 1 — максимум калибровки
+  const X0 = P.x * K, W = P.w * K;
+  c.fillStyle = 'rgba(10,15,19,.62)'; roundRectPath(c, X0, (P.y - 0.05) * K, W, (P.h + 0.1) * K, 0.03 * K); c.fill();
+  const yOf = u => (P.y + P.h * (1 - clamp(u, 0, 1.15) / 1.15)) * K;
+  if (t != null) { c.fillStyle = 'rgba(124,240,176,.3)'; c.fillRect(X0 + 0.008 * K, yOf(t + tol), W - 0.016 * K, yOf(t - tol) - yOf(t + tol)); }
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.003 * K;
+  for (let i = 1; i <= 5; i++) { c.beginPath(); c.moveTo(X0 + 0.008 * K, yOf(i * 0.2)); c.lineTo(X0 + W - 0.008 * K, yOf(i * 0.2)); c.stroke(); }
+  c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 0.006 * K; c.beginPath(); c.moveTo(X0 + 0.008 * K, yOf(0)); c.lineTo(X0 + W - 0.008 * K, yOf(0)); c.stroke();
+  const bw = W * 0.34, bx = X0 + W / 2 - bw / 2, top = yOf(Math.max(0, v));
+  c.fillStyle = color; roundRectPath(c, bx, top, bw, yOf(0) - top, bw * 0.3); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.9)'; c.font = `700 ${Math.round(0.026 * K)}px "Golos Text", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.fillText(label, X0 + W / 2, (P.y - 0.015) * K);
+  c.font = `500 ${Math.round(0.02 * K)}px "Golos Text", sans-serif`; c.fillStyle = 'rgba(255,255,255,.6)'; c.textBaseline = 'top';
+  c.fillText('верх = ваш максимум', X0 + W / 2, (P.y + P.h + 0.012) * K);
+  return yOf;
+}
+
+// ---------- База: усилие до уровня, удержание, расслабление («Сок», «Шлагбаум») ----------
+const EFF_LV = [null,
+  { tg: [0.35, 0.5], tol: 0.15, hold: 0.6 }, { tg: [0.4, 0.55, 0.7], tol: 0.13, hold: 0.9 }, { tg: [0.5, 0.65, 0.8], tol: 0.12, hold: 1.2 },
+  { tg: [0.6, 0.75, 0.9], tol: 0.11, hold: 1.6 }, { tg: [0.7, 0.85, 1], tol: 0.1, hold: 2 }, { tg: [0.8, 0.9, 1], tol: 0.09, hold: 2.5 }];
+const EFF_TIME = 12, RELAX_AT = 0.25;
+class EffortGame {
+  constructor(p, st, id) {
+    this.id = id; this.view = 'table'; this.zoomable = true; this.coloredTips = false; this.level = clamp(st.level || 1, 1, 6); this.lv0 = this.level;
+    this.stretch = 1; this.chan = null; this.calFails = 0; this.panelLeft = false; this.task = null; this.restNeed = false; this.nextT = 0.6;
+    this.score = 0; this.hits = 0; this.misses = 0; this.win = []; this.best = 0; this.v = 0; this.relaxT = []; this.cue = ''; this.snr = null;
+  }
+  levelLabel() { return `Ур. ${this.level}`; }
+  get L() { return EFF_LV[this.level]; }
+  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level === o) return; banner(this.level > o ? `Уровень ${this.level}` : `Уровень ${this.level}: чуть проще`, false, 1.4); sfx(this.level > o ? 'level' : 'miss'); }
+  outcome(v) { this.win.push(v); if (this.win.length >= 5) { const r = this.win.reduce((a, b) => a + b) / this.win.length; if (r >= 0.8) this.setLevel(this.level + 1); else if (r <= 0.4) this.setLevel(this.level - 1); this.win = []; } }
+  onCalibrated(B) { if (B && B.length) this.panelLeft = median(B.map(b => handCenter(b.lm).u)) > 0.5; }
+  panel() { const A = GE.aspect, wide = A > 1.1, w = wide ? Math.min(0.24, A * 0.3) : Math.min(0.19, A * 0.26); return { x: this.panelLeft ? 0.03 : A - w - 0.03, y: wide ? 0.25 : 0.17, w, h: wide ? 0.6 : 0.68 }; }
+  touchVal(pt) { const P = this.panel(); return clamp((P.y + P.h - pt.y) / P.h * 1.15, 0, 1.15); }
+  raw(inp) { return inp.touch ? inp.E[0] : (this.chan ? chanVal(this.chan, this.featOf(inp).d, this.featOf(inp).e) : 0); }
+  update(dt, inp) {
+    const t = this.task;
+    this.v = Math.max(-0.2, this.raw(inp) / this.stretch);
+    if (!t) {
+      if (this.restNeed) {
+        this.restT = (this.restT || 0) + dt;
+        this.cue = this.v > RELAX_AT ? this.relaxCue : '';
+        if (this.v <= RELAX_AT) { if (this.afterCal) { this.afterCal = false; this.restNeed = false; this.restT = 0; this.nextT = 0.6; return; } if (this.restT < 3) { this.score += 5; floatText(this.panel().x + this.panel().w / 2, 0.86, '+5 расслабление', '#BFE9FF', 0.03); } this.relaxT.push(this.restT); this.restNeed = false; this.restT = 0; this.nextT = 0.6; }
+        return;
+      }
+      this.cue = ''; this.nextT -= dt;
+      if (this.nextT <= 0) {
+        if (!inp.touch && !this.chan) { this.task = { state: 'calib', at: 0, S: [] }; banner('Калибровка', false, 1.2); say(this.calibSay); }
+        else { const tg = pickOne(this.L.tg); this.task = { state: 'wait', at: 0, t: tg, hold: 0, peak: 0, mode: Math.random() < 0.25 ? 'under' : 'ok' }; say(this.goSay(tg)); }
+      }
+      return;
+    }
+    t.at += dt;
+    if (t.state === 'calib') {
+      t.S.push(this.featOf(inp));
+      this.cue = t.at < CAL_TIME / 2 ? this.calibCue : 'Ещё раз и расслабьте';
+      if (t.at >= CAL_TIME) {
+        const c = calibChan(t.S, this.noise2(), this.noise3());
+        if (c.snr < 3 && this.calFails < 1) { this.calFails++; t.at = 0; t.S = []; banner('Движение почти не видно камере. Попробуйте сильнее; если не помогает, поставьте телефон ближе', false, 3.2); say('Попробуйте ещё раз, сильнее'); return; }
+        this.chan = c; this.snr = c.snr; this.task = null; this.restNeed = true; this.restT = 0; this.afterCal = true; say('Готово');
+      }
+      return;
+    }
+    if (t.state === 'done' || t.state === 'fail') { if (t.at > 0.9) { this.task = null; this.restNeed = true; this.restT = 0; } return; }
+    const L = this.L, v = this.v; t.peak = Math.max(t.peak, v); this.best = Math.max(this.best, v);
+    if (Math.abs(v - t.t) <= L.tol) { t.hold += dt; this.cue = 'Держите!'; }
+    else { t.hold = Math.max(0, t.hold - dt * 0.6); this.cue = v < t.t - L.tol ? this.moreCue : 'Чуть слабее'; }
+    if (t.hold >= L.hold) {
+      t.state = 'done'; t.at = 0; this.hits++; const pts = 10 + 2 * this.level + Math.round(10 * t.t); this.score += pts; this.outcome(1);
+      const P = this.panel(); floatText(P.x + P.w / 2, 0.3, '+' + pts, '#FFFFFF', 0.045); burst(P.x + P.w / 2, 0.3, this.colors, 14, 0.45, 0.011); sfx('place'); this.onSuccess && this.onSuccess(t);
+      if (t.t >= 0.9) this.stretch = Math.min(1.4, this.stretch * 1.04);
+      if (this.hits % 4 === 0) say('Отлично'); else say(this.relaxCue);
+      this.cue = ''; return;
+    }
+    if (t.at > EFF_TIME) {
+      t.state = 'fail'; t.at = 0; this.misses++; this.outcome(0); sfx('miss');
+      if (t.peak < t.t - L.tol) { this.stretch = Math.max(0.5, this.stretch * Math.max(0.75, t.peak / Math.max(0.15, t.t - L.tol))); banner('Цель подстроилась: стало легче', false, 1.4); }
+      this.cue = '';
+    }
+  }
+  bg(c, overlay) {
+    if (overlay) return;
+    const W = gcv.width, H = gcv.height, g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#5A3E26'); g.addColorStop(1, '#3B2817'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.strokeStyle = 'rgba(255,255,255,.05)'; c.lineWidth = 2; for (let i = 0; i < 14; i++) { const y = (i + 0.5) / 14 * H; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(W * 0.3, y + 6, W * 0.6, y - 6, W, y + 3); c.stroke(); }
+  }
+  draw(c, K, inp) {
+    const t = this.task, P = this.panel(), calib = t && t.state === 'calib';
+    const yOf = drawVBar(c, K, P, calib ? Math.max(0, this.v) : this.v, t && !calib ? t.t : null, this.L.tol, calib ? 'rgba(255,255,255,.55)' : this.barColor, calib ? 'калибровка' : this.title);
+    if (t && t.state === 'wait' && t.hold > 0) { const cx = (P.x + P.w / 2) * K, cy = yOf(t.t); c.strokeStyle = '#7CF0B0'; c.lineWidth = 0.008 * K; c.lineCap = 'round'; c.beginPath(); c.arc(cx, cy, P.w * 0.32 * K, -Math.PI / 2, -Math.PI / 2 + Math.min(1, t.hold / this.L.hold) * Math.PI * 2); c.stroke(); }
+    if (calib) { const u = clamp(t.at / CAL_TIME, 0, 1); c.strokeStyle = '#FFFFFF'; c.lineWidth = 0.008 * K; c.lineCap = 'round'; c.beginPath(); c.arc((P.x + P.w / 2) * K, (P.y + P.h / 2) * K, P.w * 0.3 * K, -Math.PI / 2, -Math.PI / 2 + u * Math.PI * 2); c.stroke(); }
+    this.drawScene(c, K, inp);
+  }
+  drawCursor() { }
+  demoObjects() { this.task = { state: 'wait', at: 1, t: 0.55, hold: 0.3, peak: 0 }; this.v = 0.5; }
+  idle(extra) { return deskIdle(extra); }
+  autopilot(dt) {
+    const A = this.ap || (this.ap = { u: 0, peak: 0 }), t = this.task, M = A.peak || 1; let want = 0;
+    if (t && t.state === 'calib') want = (t.at % (CAL_TIME / 2)) < CAL_TIME / 3 ? 1 : 0;
+    else if (t && t.state === 'wait') want = (t.mode === 'under' && t.at < 2.2 ? Math.max(0.05, t.t - 0.3) : t.t + Math.sin(GE.clock * 2.1) * 0.02) * this.stretch * M;
+    else if (t && t.state === 'done') want = t.t * this.stretch * M;
+    A.u = approach(A.u, want, dt, this.restNeed ? 0.6 : 0.3);
+    if (t && t.state === 'calib') A.peak = Math.max(A.peak, A.u);
+    return this.idle(this.synth(A.u));
+  }
+  noise2() { return 0.01; }
+  noise3() { return 2; }
+  result() {
+    const att = this.hits + this.misses, acc = att ? this.hits / att : 0, rel = this.relaxT.length ? median(this.relaxT) : null;
+    const hint = rel != null && rel > 3 && this.hits >= 2 ? 'relax' : acc < 0.5 && att >= 3 ? 'easy' : this.best < 0.5 && att >= 2 ? 'small' : 'good';
+    const view = this.snr == null ? '—' : this.snr >= 8 ? 'хорошо' : this.snr >= 4 ? 'средне' : 'слабо';
+    const extra = [['Не получилось', String(this.misses)], ['Лучшее усилие', this.best ? `${Math.round(this.best * this.stretch * 100)}% от калибровки` : '—'], ['Время расслабления, медиана', rel != null ? sec(rel) : '—'], ['Движение видно камере', view], ['Уровень', `${this.lv0} → ${this.level}`]];
+    return { id: this.id, score: this.score, reps: this.hits, misses: this.misses, hint, stars: starsFor(this.hits, acc, 0), extra, save: { level: this.level }, bestLift: this.best ? Math.round(this.best * this.stretch * 100) : null };
+  }
+}
+const sec = s => `${s.toFixed(1).replace('.', ',')} с`;
+// «Сок»: сжать кисть в кулак на столе до уровня, удержать, расслабить
+class SqueezeGame extends EffortGame {
+  constructor(p, st) {
+    super(p, st, 'squeeze'); this.title = 'сок'; this.barColor = '#FFB547'; this.colors = ['#FFB547', '#FFE38A', '#FFFFFF']; this.glass = 0;
+    this.calibSay = 'Сожмите кисть как можно сильнее и расслабьте. Два раза'; this.calibCue = 'Сожмите как можно сильнее'; this.moreCue = 'Сожмите сильнее'; this.relaxCue = 'Расслабьте кисть';
+  }
+  goSay(t) { return t >= 0.8 ? 'Сожмите сильно' : t >= 0.55 ? 'Сожмите средне' : 'Сожмите слегка'; }
+  featOf(inp) { return deskFeat(inp).grip; }
+  noise2() { return GE.rest.TDsd; }
+  noise3() { return Math.max(1, GE.rest.Fsd); }
+  onSuccess() { this.glass = Math.min(1, this.glass + 0.2); if (this.glass >= 1) { this.score += 30; floatText(GE.aspect / 2, 0.45, 'Стакан сока! +30', '#FFD24A', 0.05); sfx('level'); this.glass = 0; } }
+  synth(u) { const f = 0.75 * u; return { flex: [f, f, f, f], opp: 0.6 * u, to: 'palm' }; }
+  drawScene(c, K, inp) {
+    const P = this.panel(), gx = this.panelLeft ? P.x + P.w + 0.05 : P.x - 0.12, gy = 0.78, gw = 0.08, gh = 0.13;
+    // апельсин у кисти и стакан рядом со шкалой
+    if (inp && inp.lm) { const a = dispH(inp.lm, 9), b = dispH(inp.lm, 0), r = clamp(Math.hypot(a.x - b.x, a.y - b.y) * 0.45, 0.03, 0.08), s = 1 - 0.35 * clamp(this.v, 0, 1); c.save(); c.globalAlpha = 0.9; c.fillStyle = '#FF9A1F'; c.beginPath(); c.ellipse(a.x * K, (a.y + r * 0.6) * K, r * K, r * s * K, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#4BA34A'; c.beginPath(); c.ellipse((a.x + r * 0.3) * K, (a.y + r * 0.6 - r * s) * K, r * 0.35 * K, r * 0.15 * K, -0.4, 0, Math.PI * 2); c.fill(); c.restore(); }
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 0.005 * K; c.beginPath(); c.moveTo((gx - gw / 2) * K, (gy - gh) * K); c.lineTo((gx - gw * 0.4) * K, gy * K); c.lineTo((gx + gw * 0.4) * K, gy * K); c.lineTo((gx + gw / 2) * K, (gy - gh) * K); c.stroke();
+    const lvl = this.glass + (this.task && this.task.state === 'wait' ? 0.2 * clamp(this.task.hold / this.L.hold, 0, 1) : 0);
+    if (lvl > 0) { c.fillStyle = 'rgba(255,170,40,.9)'; c.beginPath(); const y = gy - gh * lvl; c.moveTo((gx - gw * (0.4 + 0.1 * lvl)) * K, y * K); c.lineTo((gx - gw * 0.4) * K, gy * K); c.lineTo((gx + gw * 0.4) * K, gy * K); c.lineTo((gx + gw * (0.4 + 0.1 * lvl)) * K, y * K); c.fill(); }
+  }
+}
+// «Шлагбаум»: предплечье лежит, кисть поднимает тыл (разгибание в запястье)
+class WristGame extends EffortGame {
+  constructor(p, st) {
+    super(p, st, 'wrist'); this.title = 'шлагбаум'; this.barColor = '#7DA6FF'; this.colors = ['#7DA6FF', '#FFFFFF', '#F0443A']; this.cars = 0;
+    this.calibSay = 'Предплечье на столе. Поднимите кисть вверх как можно выше и опустите. Два раза'; this.calibCue = 'Поднимите кисть как можно выше'; this.moreCue = 'Поднимите кисть выше'; this.relaxCue = 'Опустите кисть на стол';
+  }
+  goSay(t) { return t >= 0.8 ? 'Поднимите кисть высоко' : t >= 0.55 ? 'Поднимите кисть до середины' : 'Чуть приподнимите кисть'; }
+  featOf(inp) { return deskFeat(inp).wrist; }
+  noise2() { return Math.max(0.004, GE.rest.Wsd); }
+  noise3() { return Math.max(1, GE.rest.elevSd); }
+  onSuccess() { this.cars++; }
+  synth(u) { return { wrist: 30 * u, flex: [0.15 * u, 0.15 * u, 0.15 * u, 0.15 * u] }; }
+  drawScene(c, K) {
+    const P = this.panel(), bx = this.panelLeft ? P.x + P.w + 0.06 : P.x - 0.2, by = 0.8, len = 0.16, a = -clamp(this.v, 0, 1.1) * Math.PI / 2 * 0.95;
+    c.save(); c.translate(bx * K, by * K);
+    c.fillStyle = '#56655F'; c.fillRect(-0.012 * K, -0.005 * K, 0.024 * K, 0.06 * K);
+    c.rotate(this.panelLeft ? -a : a); const dir = this.panelLeft ? -1 : 1;
+    for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#FFFFFF' : '#F0443A'; c.fillRect(dir * (0.012 + i * len / 4) * K - (dir < 0 ? len / 4 * K : 0), -0.012 * K, len / 4 * K, 0.024 * K); }
+    c.restore();
+    const t = this.task, pass = t && t.state === 'done' ? clamp(t.at / 0.9, 0, 1) : 0;
+    if (t && (t.state === 'wait' || t.state === 'done')) drawCar(c, K, bx + dir2(this) * (0.08 + 0.3 * pass), by + 0.03, 0.03, '#2F6BFF', 1);
+  }
+}
+const dir2 = g => g.panelLeft ? 1 : -1;
+
+// ---------- «Росток»: любые следы движения по команде ----------
+// Чередование «Попробуйте» (4 с) и «Отдых» (5 с). Движение — насколько кисть отличается от покоя в долях шума покоя.
+const SPROUT_TRY = 4, SPROUT_REST = 5;
+class SproutGame {
+  constructor(p, st) {
+    this.id = 'sprout'; this.view = 'table'; this.zoomable = true; this.level = clamp(st.level || 1, 1, 6); this.lv0 = this.level;
+    this.z = clamp(st.z || 5, 3, 30); this.z0 = this.z; this.phase = 'rest'; this.pt = SPROUT_REST - 1.5; this.above = 0; this.got = false; this.restAbove = 0;
+    this.score = 0; this.hits = 0; this.misses = 0; this.restMoves = 0; this.leaves = 0; this.flowers = 0; this.m = 0; this.cue = ''; this.prompt = 0; this.panelLeft = false; this.mHist = [];
+  }
+  levelLabel() { return `Ур. ${this.level}`; }
+  prompts() { return this.level <= 1 ? ['Сожмите пальцы'] : this.level === 2 ? ['Сожмите пальцы', 'Поднимите кисть'] : ['Сожмите пальцы', 'Поднимите кисть', 'Разогните пальцы']; }
+  onCalibrated(B) { if (B && B.length) this.panelLeft = median(B.map(b => handCenter(b.lm).u)) > 0.5; }
+  panel() { const A = GE.aspect, wide = A > 1.1, w = wide ? Math.min(0.24, A * 0.3) : Math.min(0.19, A * 0.26); return { x: this.panelLeft ? 0.03 : A - w - 0.03, y: wide ? 0.25 : 0.17, w, h: wide ? 0.6 : 0.68 }; }
+  move(inp) {
+    if (inp.touch) return inp.E[0] * 40;
+    const R = GE.rest, f = deskFeat(inp);
+    const zT = Math.max(...f.dT.map((d, j) => Math.hypot(d[0], d[1]) / R.Tsd[j]));
+    const zW = Math.hypot(f.wd[0], f.wd[1]) / R.Wsd, zF = Math.abs(f.grip.e) / R.Fsd;
+    return Math.max(zT, zW, zF);
+  }
+  update(dt, inp) {
+    this.m = approach(this.m, this.move(inp), dt, 0.08);
+    this.pt += dt;
+    if (this.phase === 'try') {
+      if (this.m > this.z) this.above += dt; else this.above = Math.max(0, this.above - dt);
+      if (!this.got && this.above >= 0.25) {
+        this.got = true; this.hits++; this.leaves++; const pts = 10 + 2 * this.level; this.score += pts; sfx('place');
+        const P = this.panel(); floatText(P.x + P.w / 2, 0.35, '+' + pts, '#FFFFFF', 0.045); burst(P.x + P.w / 2, 0.5, ['#5FD38A', '#FFE38A', '#FFFFFF'], 14, 0.45, 0.011);
+        if (this.leaves >= 5) { this.flowers++; this.leaves = 0; this.score += 30; floatText(GE.aspect / 2, 0.45, 'Цветок! +30', '#FFD24A', 0.05); sfx('level'); say('Расцвёл цветок'); } else say('Есть движение');
+        this.z = Math.min(30, this.z + 0.5);
+      }
+      this.cue = this.got ? 'Есть! Расслабьтесь' : this.prompts()[this.prompt % this.prompts().length];
+      if (this.pt >= SPROUT_TRY) {
+        if (!this.got) { this.misses++; this.z = Math.max(3, this.z - 0.7); }
+        this.wins = (this.wins || []); this.wins.push(this.got ? 1 : 0); if (this.wins.length >= 6) { const r = avg(this.wins); if (r >= 0.85 && this.level < 6) { this.level++; banner(`Уровень ${this.level}`, false, 1.4); sfx('level'); } else if (r <= 0.3 && this.level > 1) { this.level--; } this.wins = []; }
+        this.phase = 'rest'; this.pt = 0; this.restAbove = 0; say('Отдых');
+      }
+    } else {
+      if (this.m > this.z) this.restAbove += dt; else this.restAbove = Math.max(0, this.restAbove - dt);
+      if (this.restAbove > 0.6) { this.restMoves++; this.restAbove = 0; this.z = Math.min(30, this.z + 0.3); }
+      this.cue = this.restAbove > 0.3 ? 'Отдых: рука лежит спокойно' : 'Отдых';
+      if (this.pt >= SPROUT_REST) { this.phase = 'try'; this.pt = 0; this.above = 0; this.got = false; this.prompt++; say(this.prompts()[this.prompt % this.prompts().length]); }
+    }
+  }
+  bg(c, overlay) { EffortGame.prototype.bg.call(this, c, overlay); }
+  draw(c, K) {
+    const P = this.panel(), X0 = P.x * K, W = P.w * K;
+    c.fillStyle = 'rgba(10,15,19,.62)'; roundRectPath(c, X0, (P.y - 0.05) * K, W, (P.h + 0.1) * K, 0.03 * K); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.9)'; c.font = `700 ${Math.round(0.026 * K)}px "Golos Text", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    c.fillText(this.phase === 'try' ? 'пробуйте' : 'отдых', X0 + W / 2, (P.y - 0.015) * K);
+    // горшок и росток
+    const cx = P.x + P.w / 2, base = P.y + P.h * 0.92, potW = P.w * 0.6;
+    c.fillStyle = '#B5652E'; c.beginPath(); c.moveTo((cx - potW / 2) * K, (base - 0.07) * K); c.lineTo((cx + potW / 2) * K, (base - 0.07) * K); c.lineTo((cx + potW * 0.38) * K, base * K); c.lineTo((cx - potW * 0.38) * K, base * K); c.fill();
+    const stemH = 0.06 + 0.07 * this.leaves; c.strokeStyle = '#4BA34A'; c.lineWidth = 0.008 * K; c.beginPath(); c.moveTo(cx * K, (base - 0.07) * K); c.lineTo(cx * K, (base - 0.07 - stemH) * K); c.stroke();
+    for (let i = 0; i < this.leaves; i++) { const y = base - 0.1 - i * 0.07, s = i % 2 ? 1 : -1; c.fillStyle = '#5FD38A'; c.beginPath(); c.ellipse((cx + s * 0.03) * K, y * K, 0.032 * K, 0.014 * K, s * -0.5, 0, Math.PI * 2); c.fill(); }
+    if (this.flowers) { c.fillStyle = 'rgba(255,255,255,.85)'; c.font = `600 ${Math.round(0.024 * K)}px "Golos Text", sans-serif`; c.textBaseline = 'top'; c.fillText(`цветов: ${this.flowers}`, cx * K, (P.y + 0.01) * K); }
+    // индикатор движения и порог
+    const mx = this.panelLeft ? P.x + P.w + 0.03 : P.x - 0.06, top = P.y + 0.05, h = P.h * 0.7, v = clamp(this.m / (this.z * 1.5), 0, 1);
+    c.fillStyle = 'rgba(255,255,255,.15)'; roundRectPath(c, mx * K, top * K, 0.03 * K, h * K, 0.015 * K); c.fill();
+    c.fillStyle = this.m > this.z ? '#7CF0B0' : 'rgba(255,255,255,.6)'; roundRectPath(c, mx * K, (top + h * (1 - v)) * K, 0.03 * K, h * v * K, 0.015 * K); c.fill();
+    const ty = top + h * (1 - 1 / 1.5); c.strokeStyle = '#F5C26B'; c.lineWidth = 0.005 * K; c.beginPath(); c.moveTo((mx - 0.01) * K, ty * K); c.lineTo((mx + 0.04) * K, ty * K); c.stroke();
+    // таймер фазы
+    const dur = this.phase === 'try' ? SPROUT_TRY : SPROUT_REST, u = clamp(this.pt / dur, 0, 1);
+    c.strokeStyle = this.phase === 'try' ? '#7CF0B0' : 'rgba(255,255,255,.5)'; c.lineWidth = 0.008 * K; c.lineCap = 'round'; c.beginPath(); c.arc(cx * K, (P.y + 0.08) * K, 0.03 * K, -Math.PI / 2, -Math.PI / 2 + u * Math.PI * 2); c.stroke();
+  }
+  drawCursor() { }
+  demoObjects() { this.leaves = 2; this.m = 3; }
+  idle(extra) { return deskIdle(extra); }
+  autopilot(dt) {
+    const A = this.ap || (this.ap = { u: 0, go: true }); let want = 0;
+    if (this.phase === 'try' && this.pt > 0.6 && this.pt < 2.2) { if (this.pt < 0.7) A.go = Math.random() < 0.8; want = A.go ? 1 : 0; }
+    A.u = approach(A.u, want, dt, 0.25);
+    const k = this.prompt % this.prompts().length;
+    return this.idle(k === 1 ? { wrist: 6 * A.u } : k === 2 ? { flex: [-0.06 * A.u, -0.06 * A.u, -0.06 * A.u, -0.06 * A.u] } : { flex: [0.1 * A.u, 0.1 * A.u, 0.1 * A.u, 0.1 * A.u] });
+  }
+  result() {
+    const att = this.hits + this.misses, acc = att ? this.hits / att : 0;
+    const hint = this.restMoves > Math.max(2, this.hits / 2) ? 'restmove' : acc < 0.5 && att >= 3 ? 'small' : 'good';
+    const extra = [['Попыток с движением', att ? `${this.hits} из ${att}` : '—'], ['Движения в паузах', String(this.restMoves)], ['Цветов', String(this.flowers)], ['Порог движения', `${this.z0.toFixed(1)} → ${this.z.toFixed(1)} (в шумах покоя)`], ['Уровень', `${this.lv0} → ${this.level}`]];
+    return { id: 'sprout', score: this.score, reps: this.hits, misses: this.misses, hint, stars: starsFor(this.hits, acc, 0), extra, save: { level: this.level, z: +this.z.toFixed(1) } };
+  }
+}
+
+// ---------- «Чистый стол»: скольжение руки по столу (плечо и локоть без веса руки) ----------
+class WipeGame {
+  constructor(p, st) {
+    this.id = 'wipe'; this.view = 'table'; this.zoomable = false; this.level = 1; this.R = clamp(st.R || 0.12, 0.06, 0.4); this.R0 = this.R; this.bestR = 0;
+    this.spots = []; this.spawnT = 0.5; this.score = 0; this.hits = 0; this.misses = 0; this.cue = ''; this.prev = null; this.home = null;
+  }
+  levelLabel() { return `Дальность ${Math.round(this.R * 100)}`; }
+  palmDisp(inp) { if (inp.touch) return inp.cursor; const P = [0, 5, 9, 13, 17].map(i => dispH(inp.lm, i)); return { x: avg(P.map(p => p.x)), y: avg(P.map(p => p.y)) }; }
+  spawn() {
+    const A = GE.aspect, h = this.home || { x: A / 2, y: 0.6 };
+    for (let i = 0; i < 25; i++) {
+      const a = rnd(0, Math.PI * 2), r = this.R * rnd(0.85, 1.1), x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r * 0.8;
+      if (x < 0.06 || x > A - 0.06 || y < 0.14 || y > 0.94) continue;
+      this.spots.push({ x, y, r: 0.055, dirt: 1, t: 0, d: r }); return;
+    }
+  }
+  update(dt, inp) {
+    const c = this.palmDisp(inp); if (!c) return;
+    if (!this.home) this.home = { x: c.x, y: c.y };
+    if (!this.spots.length) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawn(); this.spawnT = 0.6; } }
+    const step = this.prev ? Math.hypot(c.x - this.prev.x, c.y - this.prev.y) : 0; this.prev = c;
+    for (const s of this.spots) {
+      s.t += dt;
+      if (Math.hypot(c.x - s.x, c.y - s.y) < s.r + 0.03) { s.dirt -= step / 0.18 + dt * 0.15; if (Math.random() < 0.3) addPart({ type: 'dot', x: s.x + rnd(-0.03, 0.03), y: s.y + rnd(-0.03, 0.03), vx: rnd(-0.1, 0.1), vy: rnd(-0.2, 0), color: '#BFE9FF', size: 0.006, life: 0.4, g: 0.6 }); }
+      if (s.dirt <= 0) {
+        s.done = true; this.hits++; const pts = 10 + Math.round(30 * s.d); this.score += pts; this.bestR = Math.max(this.bestR, s.d); floatText(s.x, s.y - 0.06, '+' + pts, '#FFFFFF', 0.045); sfx('place');
+        this.R = Math.min(0.4, this.R + 0.015); if (this.hits % 4 === 0) say('Отлично');
+      } else if (s.t > 15) { s.done = true; this.misses++; this.R = Math.max(0.06, this.R - 0.02); floatText(s.x, s.y - 0.06, 'ближе', 'rgba(255,255,255,.85)', 0.032); sfx('miss'); }
+    }
+    this.spots = this.spots.filter(s => !s.done);
+    const s = this.spots[0]; this.cue = s ? (Math.hypot(c.x - s.x, c.y - s.y) < s.r + 0.03 ? 'Трите!' : 'Ведите руку к пятну') : '';
+  }
+  bg(c, overlay) { EffortGame.prototype.bg.call(this, c, overlay); }
+  draw(c, K, inp) {
+    for (const s of this.spots) { c.save(); c.globalAlpha = 0.35 + 0.6 * clamp(s.dirt, 0, 1); c.fillStyle = '#5B3A1A'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc((s.x + Math.cos(i * 1.3) * s.r * 0.35) * K, (s.y + Math.sin(i * 1.7) * s.r * 0.3) * K, s.r * (0.55 + 0.1 * (i % 2)) * K, 0, Math.PI * 2); c.fill(); } c.restore(); }
+    if (this.home) { c.strokeStyle = 'rgba(255,255,255,.25)'; c.setLineDash([0.01 * K, 0.01 * K]); c.lineWidth = 0.003 * K; c.beginPath(); c.ellipse(this.home.x * K, this.home.y * K, this.R * K, this.R * 0.8 * K, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
+  }
+  drawCursor(c, K, inp) {
+    const p = this.palmDisp(inp); if (!p) return;
+    c.save(); c.fillStyle = 'rgba(255,214,90,.75)'; roundRectPath(c, (p.x - 0.045) * K, (p.y - 0.03) * K, 0.09 * K, 0.06 * K, 0.015 * K); c.fill(); c.strokeStyle = '#C79A1E'; c.lineWidth = 0.004 * K; c.stroke(); c.restore();
+  }
+  demoObjects() { this.home = { x: GE.aspect / 2, y: 0.6 }; this.spots = [{ x: GE.aspect / 2 + 0.12, y: 0.5, r: 0.055, dirt: 0.7, t: 0, d: 0.12 }]; }
+  idle(extra) { return deskIdle(Object.assign({ x: 0.5, y: 0.42, L: 0.15 }, extra)); }
+  autopilot(dt, prev) {
+    const A = this.ap || (this.ap = { x: 0.5, y: 0.42, off: null }), s = this.spots[0];
+    if (!A.off && prev && prev.lm) { const p = this.palmDisp(prev); A.off = { x: p.x - A.x * GE.aspect, y: p.y - A.y }; }
+    if (s && A.off) { const wig = Math.sin(GE.clock * 9) * 0.03; A.x = approach(A.x, (s.x + wig - A.off.x) / GE.aspect, dt, 0.45); A.y = approach(A.y, s.y - A.off.y, dt, 0.45); }
+    return this.idle({ x: A.x, y: A.y });
+  }
+  result() {
+    const att = this.hits + this.misses, acc = att ? this.hits / att : 0;
+    const extra = [['Не дотянулись', String(this.misses)], ['Дальность', `${Math.round(this.R0 * 100)} → ${Math.round(this.R * 100)} (доля экрана)`], ['Самое дальнее пятно', this.bestR ? String(Math.round(this.bestR * 100)) : '—']];
+    return { id: 'wipe', score: this.score, reps: this.hits, misses: this.misses, hint: acc < 0.5 && att >= 3 ? 'easy' : 'good', stars: starsFor(this.hits, acc, 0), extra, save: { R: +this.R.toFixed(3) } };
+  }
+}
+
+function makeGame(id, p) { const st = hs(p, id); if (id === 'sprout') return new SproutGame(p, st); if (id === 'squeeze') return new SqueezeGame(p, st); if (id === 'wrist') return new WristGame(p, st); if (id === 'wipe') return new WipeGame(p, st); return id === 'apples' ? new ApplesGame(p, st) : id === 'berries' ? new BerriesGame(p, st) : id === 'car' ? new CarGame(p, st) : new PianoGame(p, st); }
 
 // ---------- Экраны ----------
 function levelText(id, st) {
+  if (id === 'sprout') return `уровень ${st.level || 1}`;
+  if (id === 'squeeze' || id === 'wrist') return `уровень ${st.level || 1}${st.bestLift ? ` · до ${st.bestLift}%` : ''}`;
+  if (id === 'wipe') return `дальность ${Math.round((st.R || 0.12) * 100)}`;
   if (id === 'car') { const l = st.level || 1; return `${l <= 2 ? 'указательный' : l === 3 ? '+ средний' : l === 4 ? '+ безымянный' : 'все пальцы'}${st.bestLift ? ` · подъём до ${st.bestLift}%` : ''}`; }
   if (id === 'apples') return st.openT ? `раскрытие ${Math.round(st.openT * 100)}%` : 'уровень 1';
   if (id === 'berries') { const l = st.level || 1; return l <= 2 ? 'большой + указательный' : l === 3 ? '+ средний' : l === 4 ? '+ безымянный' : 'все пальцы'; }
@@ -1269,21 +1640,22 @@ function renderHome() {
   const rounds = (p.sessions || []).filter(s => s.date === todayIso() && s.ex.startsWith('k_')).length;
   const days7 = [...Array(7)].map((_, i) => iso(addDays(new Date(), -i))).filter(d => Object.entries((p.dose || {})[d] || {}).some(([k, v]) => k.startsWith('k_') && v > 0)).length;
   $('#today-stats').innerHTML = `<div class="stat"><b>${mv}</b><span>движений кистью сегодня</span></div><div class="stat"><b>${rounds}</b><span>${plural(rounds, 'раунд', 'раунда', 'раундов')} сегодня</span></div><div class="stat"><b>${days7}/7</b><span>дней с кистью</span></div>`;
-  $('#games-list').innerHTML = HG_IDS.map(id => {
+  const gameItem = id => {
     const g = HG[id], st = hs(p, id);
     const stars = st.stars ? `<span class="chip good" aria-label="${st.stars} из 3 звёзд">${'★'.repeat(st.stars)}${'☆'.repeat(3 - st.stars)}</span>` : '';
     return `<div class="item game-item"><div class="gicon">${HICON[id]}</div><div class="gtext"><div class="t">${esc(g.name)}</div><div class="d">${esc(g.goal)}</div></div><div class="meta"><span class="chip">${st.best ? 'рекорд ' + st.best : 'ещё не играли'}</span><span class="chip accent">${esc(levelText(id, st))}</span>${stars}</div><button class="btn primary" type="button" data-game="${id}">Играть</button></div>`;
-  }).join('');
+  };
+  $('#games-list').innerHTML = HG_GROUPS.map(gr => `<div class="group-h">${esc(gr.t)}<small>${esc(gr.d)}</small></div>` + gr.ids.map(gameItem).join('')).join('');
   $$('#games-list [data-game]').forEach(b => b.addEventListener('click', () => openGame(b.dataset.game)));
   const hist = (p.sessions || []).filter(s => s.ex.startsWith('k_')).slice(0, 5);
-  $('#hist').innerHTML = hist.length ? hist.map(s => `<div class="row between small"><span>${esc(fromIso(s.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }))} · ${esc(HG[s.ex.slice(2)]?.name || s.ex)}</span><span class="chip ${s.hint === 'good' ? 'good' : 'warn'}">${s.reps} засчит. · ${s.score || 0} очк.${s.hint !== 'good' ? ' · ' + esc(FLAG_NAMES[s.hint] || s.hint) : ''}</span></div>`).join('') : '<p class="muted small">Раундов пока нет.</p>';
+  $('#hist').innerHTML = hist.length ? hist.map(s => `<div class="row between small"><span>${esc(fromIso(s.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }))} · ${esc(HG[s.ex.slice(2)]?.name || s.ex)}${s.mode ? ` · ${esc(MODE_NAMES[s.mode])}` : ''}</span><span class="chip ${s.hint === 'good' ? 'good' : 'warn'}">${s.reps} засчит. · ${s.score || 0} очк.${s.hint !== 'good' ? ' · ' + esc(FLAG_NAMES[s.hint] || s.hint) : ''}</span></div>`).join('') : '<p class="muted small">Раундов пока нет.</p>';
 }
 const sideNom = s => s === 'L' ? 'левая' : 'правая';
 const sideAcc = s => s === 'L' ? 'левую' : 'правую';
-function wrongText(seen) { return `Вижу ${sideAcc(seen)} руку. Играет только ${sideNom(cur().side)} (поражённая)`; }
+function wrongText(seen) { return GE.mode === 'mirror' ? `Зеркало: двигайте здоровой (${sideNom(playSide())}) рукой` : `Вижу ${sideAcc(seen)} руку. Играет только ${sideNom(cur().side)} (поражённая)`; }
 // Проверка кадра перед игрой с камерой: нужная рука, вся кисть в кадре, размер, направление пальцев
 function frameChecks(inp) {
-  const table = GE.game.view === 'table', side = cur().side, items = [];
+  const table = GE.game.view === 'table', side = playSide(), items = [];
   if (GE.src !== 'camera') return { ok: inp.ok, items, msg: 'Не вижу кисть' };
   const seen = inp.ok || inp.wrong;
   items.push({ ok: seen, t: 'Кисть видна' });
@@ -1327,12 +1699,19 @@ function setZoom(B) {
   GE.view = clampView({ cu: median(cs.map(c => c.u)) + GE.viewOff * 0.12 / z, cv: median(cs.map(c => c.v)) + 0.04 / z, z });
 }
 function setupCanvas(aspect) { GE.aspect = aspect; gcv.height = 720; gcv.width = Math.round(720 * aspect); $('#gstage').style.aspectRatio = `${gcv.width} / 720`; }
+const MODE_NOTES = {
+  self: 'Поражённая рука двигается сама. Засчитываются и самые маленькие движения.',
+  assist: 'Инструктор или родственник помогает движению поражённой руки, пациент старается двигать вместе с ним. В отчёте раунд отмечен «с помощью».',
+  mirror: 'Зеркальная терапия: двигается здоровая рука, а на экране она выглядит как поражённая. Поражённая рука лежит рядом вне кадра и пытается повторять. В отчёте отмечено «зеркало».'
+};
+function setMode(m) { GE.mode = m; $$('#g-mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); $('#g-mode-note').textContent = MODE_NOTES[m]; }
 function openGame(id) {
   stopGame(); GE.id = id;
   const g = HG[id], p = cur();
   $('#h-game').textContent = g.name; $('#game-goal').textContent = `${g.goal} · ${sideName(p.side)} кисть`; $('#game-how').textContent = g.how;
   $('#g-gain-wrap').hidden = !g.cursor;
-  $('#g-setup').innerHTML = SETUP[g.view || 'palm'];
+  $('#g-mode-wrap').hidden = !g.desk; if (!g.desk) GE.mode = 'self'; setMode(GE.mode);
+  $('#g-setup').innerHTML = SETUP[g.view || 'palm'] + (id === 'wipe' ? '<p class="small"><b>Для этой игры:</b> под кистью полотенце или салфетка, чтобы рука скользила по столу.</p>' : '');
   $('#game-intro').hidden = false; $('#game-controls').hidden = true; $('#game-result').hidden = true;
   $$('#g-dur button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.dur) === GE.dur));
   $$('#g-gain button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.gain) === GE.gain));
@@ -1357,7 +1736,7 @@ async function startGame(src) {
       gvideo.srcObject = GE.stream; await gvideo.play();
     } catch (e) { if (tok === GE.tok) gameFail(FRAMED ? 'Живая камера в этом окне недоступна. Играйте пальцем или откройте версию на сайте TURA.' : 'Нет доступа к камере. Разрешите камеру для этого сайта в настройках браузера.'); return; }
     if (tok !== GE.tok) { GE.stream && GE.stream.getTracks().forEach(t => t.stop()); return; }
-    GE.mirror = true; setupCanvas((gvideo.videoWidth || 480) / (gvideo.videoHeight || 640));
+    GE.mirror = GE.mode !== 'mirror'; setupCanvas((gvideo.videoWidth || 480) / (gvideo.videoHeight || 640));
   } else setupCanvas(0.75);
   GE.game = makeGame(GE.id, p); GE.running = true; GE.tPrev = performance.now();
   if (src === 'touch') { banner(GE.id === 'apples' ? 'Прижмите палец к яблоку, перетащите в корзину и отпустите' : GE.id === 'berries' ? 'Касайтесь ягод' : GE.id === 'car' ? 'Ведите машинку пальцем по линейке справа' : 'Нажимайте дорожку, когда нота на линии', false, 2.4); GE.game.onCalibrated && GE.game.onCalibrated(); }
@@ -1390,8 +1769,13 @@ function gloop() {
         GE.RT = [0, 1, 2, 3].map(j => [median(B.map(b => b.T[j][0])), median(B.map(b => b.T[j][1]))]);
         GE.RTSD = [0, 1, 2, 3].map(j => Math.max(0.004, sdev(B.map(b => Math.hypot(b.T[j][0] - GE.RT[j][0], b.T[j][1] - GE.RT[j][1])))));
         GE.RESD = [0, 1, 2, 3].map(j => Math.max(1, sdev(B.map(b => b.E[j]))));
+        { const Wr = [median(B.map(b => b.W[0])), median(B.map(b => b.W[1]))], palm = Math.max(0.02, Math.hypot(Wr[0], Wr[1]));
+          let N = B.reduce((a, b) => ({ x: a.x + b.N3.x, y: a.y + b.N3.y, z: a.z + b.N3.z }), { x: 0, y: 0, z: 0 }); N = unit3(N);
+          const el = B.map(b => deg(Math.asin(clamp(dot3(b.A3, N), -1, 1)))), mf = B.map(b => avg(b.F));
+          const td = B.map(b => b.TD);
+          GE.rest = { T: GE.RT, Tsd: GE.RTSD, F: median(mf), Fsd: Math.max(1, sdev(mf)), TD: median(td), TDsd: Math.max(0.003, sdev(td.map(v => v / palm))), W: Wr, palm, Wsd: Math.max(0.004, sdev(B.map(b => Math.hypot(b.W[0] - Wr[0], b.W[1] - Wr[1]) / palm))), N3: N, elev: median(el), elevSd: Math.max(1, sdev(el)) }; }
         GE.game.onCalibrated && GE.game.onCalibrated(B);
-        if (GE.game.view === 'table' && GE.src === 'camera') { GE.viewOff = GE.game.panelLeft ? -1 : 1; setZoom(B); }
+        if (GE.game.view === 'table' && GE.src === 'camera' && GE.game.zoomable !== false) { GE.viewOff = GE.game.panelLeft ? -1 : 1; setZoom(B); }
         GE.phase = 'count'; GE.phaseT = 0;
       }
     } else { GE.phaseT = 0; GE.calBuf = []; if (GE.src === 'camera') hideBanner(); else banner(chk.msg, true); }
@@ -1438,12 +1822,13 @@ function gHud() {
 }
 function endGame() {
   if (!GE.running) return;
-  const res = GE.game.result(); res.demo = GE.src !== 'camera'; res.src = GE.src;
+  const res = GE.game.result(); res.demo = GE.src !== 'camera'; res.src = GE.src; res.mode = HG[res.id].desk ? GE.mode : 'self';
   stopGame(); renderGameResult(res);
 }
 function renderGameResult(r) {
   const p = cur(), g = HG[r.id], st = hs(p, r.id), record = !r.demo && r.score > (st.best || 0) && r.score > 0;
   let html = `<div class="row between"><h2>Итог игры «${esc(g.name)}»</h2>${r.demo ? '<span class="chip example">Демо, не сохраняется</span>' : (r.reps > 0 ? '<span class="chip good">Сохранено в дозу</span>' : '<span class="chip">Нет засчитанных движений</span>')}</div>`;
+  if (r.mode && r.mode !== 'self') html += `<span class="chip accent">Режим: ${esc(MODE_NAMES[r.mode])}</span>`;
   html += `<div class="stars" aria-label="${r.stars} из 3 звёзд">${[0, 1, 2].map(i => `<span class="${i < r.stars ? '' : 'off'}">★</span>`).join('')}</div>`;
   html += `<dl class="kv"><dt>Очки</dt><dd>${r.score}${record ? ' · новый рекорд' : st.best ? ` · рекорд ${st.best}` : ''}</dd><dt>Засчитано</dt><dd>${unitOf(r.id, r.reps)}</dd>${r.extra.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   html += `<div class="hint ${r.hint === 'good' ? 'good' : ''}">${esc(HINTS[r.hint])}</div>`;
@@ -1458,7 +1843,7 @@ function renderGameResult(r) {
     if (r.bestLift != null) s.bestLift = Math.max(s.bestLift || 0, r.bestLift);
     if (r.id === 'car') delete s.Lmax;
     const d = todayIso(), key = 'k_' + r.id; p.dose = p.dose || {}; p.dose[d] = p.dose[d] || {}; p.dose[d][key] = (p.dose[d][key] || 0) + r.reps;
-    p.sessions = p.sessions || []; p.sessions.unshift({ date: d, ex: key, reps: r.reps, partial: r.misses, hint: r.hint, score: r.score }); p.sessions = p.sessions.slice(0, 60);
+    p.sessions = p.sessions || []; p.sessions.unshift(Object.assign({ date: d, ex: key, reps: r.reps, partial: r.misses, hint: r.hint, score: r.score }, r.mode && r.mode !== 'self' ? { mode: r.mode } : {})); p.sessions = p.sessions.slice(0, 60);
     saveStore();
   }
   say(r.hint === 'good' ? 'Отличная игра' : HINTS[r.hint]);
@@ -1466,6 +1851,7 @@ function renderGameResult(r) {
 }
 $$('#game-src [data-gsrc]').forEach(b => b.addEventListener('click', () => startGame(b.dataset.gsrc)));
 $$('#g-dur button').forEach(b => b.addEventListener('click', () => { GE.dur = Number(b.dataset.dur); $$('#g-dur button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
+$$('#g-mode button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 $$('#g-gain button').forEach(b => b.addEventListener('click', () => { GE.gain = Number(b.dataset.gain); $$('#g-gain button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
 $('#g-pause').addEventListener('click', e => { if (!GE.running) return; GE.paused = !GE.paused; e.currentTarget.textContent = GE.paused ? 'Продолжить' : 'Пауза'; if (GE.paused) banner('Пауза', true); else hideBanner(); });
 $('#g-stop').addEventListener('click', endGame);
