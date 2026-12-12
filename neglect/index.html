@@ -22,7 +22,7 @@
   --brand:#0B6E6E; --brand-dark:#085858; --brand-soft:#DDEFEE;
   --cue:#E8892A; --cue-soft:#FDEBD0; --blue:#2A78D6;
   --danger:#B42318; --danger-soft:#FDE7E4; --ok:#1C7C3A; --ok-soft:#E3F3E7; --warn-soft:#FFF1D6;
-  --k-spt:#0B6E6E; --k-scan:#E8892A; --k-ar:#2A78D6; --k-alert:#6B5BA8;
+  --k-spt:#0B6E6E; --k-scan:#E8892A; --k-ar:#2A78D6; --k-alert:#6B5BA8; --k-read:#C2557A;
   --r:20px; --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px); --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
   --font:Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
@@ -178,6 +178,32 @@ pre.code{background:#0F1C22;color:#D9E6E6;border-radius:14px;padding:14px;font-s
 .ov-actions{display:flex;flex-direction:column;gap:10px;width:100%;max-width:440px;align-items:stretch}
 .ov-actions .btn + .btn{margin-top:0}
 .alert-stage{position:absolute;inset:0;display:grid;place-items:center}
+/* чтение */
+.rd{position:absolute;inset:0;background:#fff}
+.rd-line{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);white-space:nowrap;font-weight:800;line-height:1.05;color:var(--ink);letter-spacing:.03em;font-family:Manrope,system-ui,sans-serif}
+.rd-line.edgeL{left:calc(6% + .7em);transform:translateY(-50%)}
+.rd-line.edgeR{left:auto;right:calc(6% + .7em);transform:translateY(-50%)}
+.rd-anc{position:absolute;top:-.08em;bottom:-.08em;left:-.5em;width:.14em;border-radius:.07em;background:#D92D20}
+.rd-line.rside .rd-anc{left:auto;right:-.5em}
+.rd-anc.weak{width:.07em;opacity:.5}
+.rd-anc.off{display:none}
+.rd-anc.pulse{animation:rdPulse 1.1s ease-in-out infinite}
+.rd-anc.flash{animation:rdFlash .45s ease-in-out 3}
+@keyframes rdPulse{50%{transform:scaleX(1.7);opacity:.55}}
+@keyframes rdFlash{50%{opacity:.12}}
+.rd-word{display:inline-block}
+.rd-word.hid{visibility:hidden}
+.rd-word .c{transition:color .2s}
+.rd-word .sp{display:inline-block;width:.3em}
+.rd-word.sweep .c{color:#DAD7CF}
+.rd-word.sweep.go .c{color:var(--ink);transition:color .18s;transition-delay:calc(var(--i) * var(--st, 100ms))}
+.rd-word .c.first{color:#D92D20 !important}
+.rd-word .c.miss{color:#D92D20 !important;text-decoration:underline;text-decoration-thickness:.07em;text-underline-offset:.14em}
+.rd-word.okw .c{color:var(--brand) !important}
+.rd-say{position:absolute;left:12px;right:12px;top:62%;text-align:center;font-size:19px;font-weight:700;color:var(--ink2);line-height:1.35}
+.rd-say b{color:var(--ink)}
+.rd-mic{display:inline-flex;align-items:center;gap:8px}
+.rd-mic i{width:11px;height:11px;border-radius:50%;background:#D92D20;animation:rdFlash 1s infinite}
 .stim{width:min(42vmin,280px);height:min(42vmin,280px);transition:transform .12s}
 .stim svg{width:100%;height:100%;display:block}
 .stim.shake{animation:shake .3s}
@@ -240,21 +266,21 @@ input[type=range]{width:100%;accent-color:var(--brand);height:36px}
 <script>
 'use strict';
 /* ===================== TURA · Неглект — прототип v0.1 ===================== */
-const APP_VER = '0.4.3';
+const APP_VER = '0.5';
 const KEY = 'tura_neglect_v0';
 const DEF_CFG = {
   patient:'', specialist:'', side:'L', sessionMin:25, gapHigh:5, gapLow:2,
-  manual:false, manualPlan:{spt:8, scan:10, ar:5, alert:2},
+  manual:false, manualPlan:{spt:8, scan:10, ar:5, alert:2, read:4},
   voice:true, oks:false, camOn:false, leftHand:false, sheetUrl:'',
-  arMount:'hand', arCue:'auto', arAction:'name', nameVoice:true, arDebug:false, cfgVer:3
+  arMount:'hand', arCue:'auto', arAction:'name', nameVoice:true, arDebug:false, readOn:true, readVoice:true, cfgVer:3
 };
-const DEF_LV = {scan:1, spt:1, ar:1, alert:1};
-const KINDS = ['spt','scan','ar','alert'];
+const DEF_LV = {scan:1, spt:1, ar:1, alert:1, read:1};
+const KINDS = ['spt','scan','ar','alert','read'];
 
 let storageOK = true;
 function fresh(){
   return {cfg:{...DEF_CFG, manualPlan:{...DEF_CFG.manualPlan}}, levels:{...DEF_LV}, cbs:[], tests:[], sessions:[], diary:{},
-    head:null, pinHash:null, synced:{}, demo:false, rooms:[], roomId:null};
+    head:null, pinHash:null, synced:{}, demo:false, rooms:[], roomId:null, readCue:2};
 }
 function load(){
   try{
@@ -275,7 +301,8 @@ function load(){
         demo: !!d.demo,
         rooms: Array.isArray(d.rooms) ? d.rooms
           : d.room && Array.isArray(d.room.items) ? [{...d.room, id:'r-' + (d.room.ts || 1), name:d.room.demo ? 'Демо-квартира' : 'Комната 1'}] : [],
-        roomId: d.roomId || (d.room && Array.isArray(d.room.items) ? 'r-' + (d.room.ts || 1) : null)
+        roomId: d.roomId || (d.room && Array.isArray(d.room.items) ? 'r-' + (d.room.ts || 1) : null),
+        readCue: Number.isInteger(d.readCue) ? d.readCue : 2
       };
     }
   }catch(e){ storageOK = false; }
@@ -397,14 +424,17 @@ function nameMatches(heard, name){
   return nw.some(t => hw.some(h => h.startsWith(stem(t)) || t.startsWith(stem(h))));
 }
 function listenOnce(onDone){
-  let done = false; const texts = [];
-  const fin = res => { if(done) return; done = true; try{ r && r.abort(); }catch(e){} onDone(Object.assign({texts}, res)); };
+  let done = false; const texts = [], finals = [];
+  const fin = res => { if(done) return; done = true; try{ r && r.abort(); }catch(e){} onDone(Object.assign({texts, finals}, res)); };
   let r = null;
   try{ r = new SR(); }catch(e){ setTimeout(() => fin({err:'unsupported'}), 0); return {stop(){}}; }
   r.lang = 'ru-RU'; r.interimResults = true; r.maxAlternatives = 3; r.continuous = false;
   const ctl = {onInterim:null, stop(){ fin({err:'stopped'}); }};
   r.onresult = e => {
-    for(let i = e.resultIndex; i < e.results.length; i++) for(let j = 0; j < e.results[i].length; j++) texts.push(e.results[i][j].transcript);
+    for(let i = e.resultIndex; i < e.results.length; i++){
+      for(let j = 0; j < e.results[i].length; j++) texts.push(e.results[i][j].transcript);
+      if(e.results[i].isFinal && e.results[i][0]) finals.push(e.results[i][0].transcript);
+    }
     if(ctl.onInterim) ctl.onInterim(texts);
   };
   r.onerror = e => fin({err:e.error || 'error'});
@@ -595,7 +625,10 @@ const EX = {
       : `Держите телефон перед грудью. Поворачивайтесь всем корпусом, пока ${roomItems().length ? 'предмет' : 'звезда'} не окажется в кольце по центру.`},
   alert:{name:'Бдительность', short:'Бдительность', color:'var(--k-alert)',
     what:() => `Касаться каждой фигуры, кроме красного знака «стоп». Тренирует общее внимание, от которого зависит неглект.`,
-    how:() => `Касайтесь экрана, когда появляется фигура. Красный знак «стоп» не трогайте.`}
+    how:() => `Касайтесь экрана, когда появляется фигура. Красный знак «стоп» не трогайте.`},
+  read:{name:'Чтение', short:'Чтение', color:'var(--k-read)',
+    what:() => `Для пациентов, которые пропускают ${DB.cfg.side === 'R' ? 'конец' : 'начало'} слова или строки${DB.cfg.side === 'R' ? '' : ' («смех» читают как «мех»)'}. Слово появляется крупно, красная черта ${w().adv} показывает, откуда начинать. Пациент читает вслух целиком. Подсказки слабеют по мере успеха, дальше идут длинные слова, фразы и предложения.`,
+    how:() => `Найдите красную черту ${w().adv} и прочитайте слово вслух целиком, с первой буквы.`}
 };
 
 /* ---------- правила выбора плана ---------- */
@@ -621,10 +654,12 @@ function planFor(){
   }
   let blocks;
   if(mode === 'manual'){
-    blocks = KINDS.map(k => ({kind:k, min:Math.max(0, Math.round(c.manualPlan[k] || 0))})).filter(b => b.min > 0);
+    blocks = KINDS.map(k => ({kind:k, min:Math.max(0, Math.round(c.manualPlan[k] || 0))})).filter(b => b.min > 0 && (b.kind !== 'read' || c.readOn));
   }else{
-    const total = c.sessionMin, sh = SHARES[mode];
-    blocks = KINDS.map(k => ({kind:k, min:Math.max(2, Math.round(total * sh[k]))}));
+    // чтение — отдельная доля, если включено у специалиста
+    const total = c.sessionMin, base = {...SHARES[mode], read:c.readOn ? .18 : 0}, sum = Object.values(base).reduce((a, b) => a + b, 0);
+    const sh = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, v / sum]));
+    blocks = KINDS.filter(k => sh[k] > 0).map(k => ({kind:k, min:Math.max(2, Math.round(total * sh[k]))}));
     const diff = total - blocks.reduce((s, b) => s + b.min, 0);
     blocks[1].min = Math.max(2, blocks[1].min + diff);
   }
@@ -718,7 +753,7 @@ const lastTest = () => [...DB.tests].sort((a, b) => b.ts - a.ts)[0] || null;
 
 /* ===================== ЭКРАНЫ ===================== */
 let roomDelId = null;
-let view = 'home', MODE = null, CB = null, testForm = 1, exMin = {spt:5, scan:5, ar:5, alert:3}, viewTest = null, lastSession = null, gasOpen = false;
+let view = 'home', MODE = null, CB = null, testForm = 1, exMin = {spt:5, scan:5, ar:5, alert:3, read:5}, viewTest = null, lastSession = null, gasOpen = false;
 function header(){
   return `<div class="top"><div class="logo">TURA</div><div><div class="ttl">Неглект</div><div class="sub">Тренажёр пространственного внимания</div></div></div>`;
 }
@@ -837,6 +872,7 @@ function renderEx(){
     ${KINDS.map(k => `<div class="card">
       <div class="row-sb"><h2 style="display:flex;align-items:center;gap:8px"><i style="width:12px;height:12px;border-radius:4px;background:${EX[k].color};display:inline-block"></i>${EX[k].name}</h2><span class="tag mid">Уровень ${DB.levels[k]} из 10</span></div>
       <p>${esc(EX[k].what())}</p>
+      ${k === 'read' ? `<div class="meta" style="margin-top:0">Сейчас: ${RD_LEVEL[DB.levels.read]}, подсказка: ${RD_CUE[DB.readCue]}. ${canListenRead() ? 'Ответ проверяется голосом.' : 'Ответ отмечает помощник.'}</div>` : ''}
       ${k === 'ar' ? `<div class="meta" style="margin-top:0">${roomItems().length ? `Цели: «${esc(curRoom().name)}», ${roomItems().length} ${plural(roomItems().length, 'предмет', 'предмета', 'предметов')}${roomIsDemo() ? ' (пример из демо)' : ''}. Комнату можно сменить или снять перед упражнением.` : 'Цели: виртуальная звезда. Комнату можно снять прямо перед упражнением.'}</div>` + sensorsNote : ''}
       <div class="field" style="margin-top:12px"><div class="seg">${[3,5,10].map(m => `<button data-a="exMin" data-k="${k}" data-v="${m}" class="${exMin[k] === m ? 'on' : ''}">${m} мин</button>`).join('')}</div></div>
       <button class="btn btn-p btn-sm" data-a="startEx" data-v="${k}">Начать</button>
@@ -936,6 +972,11 @@ function renderProgress(){
       return arS.length ? `<div class="card"><h2>Поиск в комнате: какая подсказка нужна</h2>
         <div class="chart">${lineChart({labels:arS.map(x => fmtDay(x.ts)), series:[{values:arS.map(x => x.b.cueMean), color:'var(--k-ar)'}], yMin:0, yMax:4, fmt:v => String(Math.round(v * 10) / 10).replace('.', ',')})}</div>
         <div class="meta">0 — нашёл сам, 1 — звук, 2 — вспышка края, 3 — стрелка, 4 — стрелка и голос. Чем ниже линия, тем самостоятельнее поиск.</div></div>` : ''; })()}
+    ${(() => { const rS = DB.sessions.map(x => ({ts:x.ts, b:x.blocks.find(b => b.kind === 'read' && b.n)})).filter(x => x.b).sort((a, b) => a.ts - b.ts);
+      return rS.length ? `<div class="card"><h2>Чтение</h2>
+        <div class="legend"><span><i style="background:var(--brand)"></i>Прочитано сразу, %</span><span><i style="background:var(--danger)"></i>Ошибки ${w().adv === 'слева' ? 'в начале' : 'в конце'} слова, %</span></div>
+        <div class="chart">${lineChart({labels:rS.map(x => fmtDay(x.ts)), series:[{values:rS.map(x => Math.round(x.b.ok1 / x.b.n * 100)), color:'var(--brand)'}, {values:rS.map(x => Math.round(x.b.side / x.b.n * 100)), color:'var(--danger)'}], yMin:0, yMax:100, fmt:v => Math.round(v) + '%'})}</div>
+        <div class="meta">Сравнивайте вместе с уровнем и подсказкой: сейчас ${RD_LEVEL[DB.levels.read]}, подсказка: ${RD_CUE[DB.readCue]}.</div></div>` : ''; })()}
     <div class="card"><h2>Занятия, минут в день</h2><div class="chart">${barChart({labels:mlab, values:minutes, yMax:Math.max(30, ...minutes.filter(v => v != null)), color:'var(--brand)'})}</div>
       <div class="chips" style="margin-top:10px">${KINDS.map(k => `<span class="chip">${EX[k].short}: <b>уровень ${DB.levels[k]}</b></span>`).join('')}</div>
     </div>
@@ -1078,6 +1119,17 @@ function renderSpec(){
         <div class="fhint">«Назвать»: пока пациент ищет, на карточке только фото, без названия. После находки приложение спрашивает «Как называется этот предмет?». «Показать рукой» подходит, если рука на стороне неглекта двигается.</div>
         <div style="margin-top:10px">${sw('nameVoice', c.nameVoice, 'Проверять ответ голосом', SR ? 'Распознавание речи браузера: голос уходит на сервер Apple или Google. При дизартрии ответ отмечает помощник кнопкой.' : 'Этот браузер не распознаёт речь: ответ отмечает помощник кнопкой.')}</div></div>
       <div style="margin-top:14px">${sw('arDebug', c.arDebug, 'Показывать данные датчиков', 'Для проверки: углы гироскопа, частота, состояние камеры')}</div>
+    </div>
+    <div class="card"><h2>Чтение</h2>
+      <p style="font-size:14px">Для неглект-дислексии: пациент пропускает или заменяет ${wd.dir === 'влево' ? 'начало' : 'конец'} слова. Подсказки убираются по мере успеха, как в РКИ Turgut и соавт. (2018): 15 занятий адаптивного чтения улучшили чтение и бытовую активность по CBS.</p>
+      ${sw('readOn', c.readOn, 'Чтение в занятии', 'Около 4 минут в автоматическом плане. Выключите, если пациент не читает по-русски или нет нарушений чтения.')}
+      <div class="field" style="margin-top:12px"><span class="flabel">Подсказка сейчас</span><div class="seg">
+        ${[[3,'Коснуться черты'],[2,'Черта и буква'],[1,'Черта'],[0,'Без']].map(([v, l]) => `<button data-a="readSet" data-k="cue" data-v="${v}" class="${DB.readCue === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="fhint">Дальше меняется сама: после трёх верных ответов подряд подсказка слабеет, после ошибки ${wd.dir === 'влево' ? 'в начале' : 'в конце'} слова усиливается. «Коснуться черты»: слово появляется только после касания красной черты и проявляется по буквам.</div></div>
+      <div class="field"><span class="flabel">Материал сейчас</span><div class="seg">
+        ${[[1,'Короткие'],[3,'Средние'],[5,'Длинные'],[7,'Фразы'],[9,'Предложения']].map(([v, l]) => `<button data-a="readSet" data-k="lv" data-v="${v}" class="${Math.floor((DB.levels.read - 1) / 2) === Math.floor((v - 1) / 2) ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="fhint">Уровень ${DB.levels.read} из 10: ${RD_LEVEL[DB.levels.read]}. Около трети слов — ловушки: без начала получается другое слово (скрепка → репка).</div></div>
+      ${sw('readVoice', c.readVoice, 'Проверять чтение голосом', SR ? 'Распознавание речи браузера: голос уходит на сервер Apple или Google. Если распознано неверно или есть дизартрия, ответ отмечает помощник кнопкой.' : 'Этот браузер не распознаёт речь: ответ отмечает помощник кнопкой.')}
     </div>
     <div class="card"><h2>Контроль поворота головы <span class="beta">β</span></h2>
       <p style="font-size:14px">Фронтальная камера видит, поворачивает ли пациент голову ${wd.dir}. Если нет, звучит подсказка. Видео обрабатывается на устройстве и никуда не отправляется.</p>
@@ -1306,7 +1358,8 @@ function blockIntro(){
   RUN.elapsed = 0; setBar();
   const sensor = b.kind === 'ar' ? (ENV.framed || !ENV.camera ? `<div class="note info" style="max-width:520px;text-align:left">Камера и гироскоп здесь недоступны. Демо-режим: проводите пальцем по экрану, чтобы «поворачиваться».</div>` : `<div class="note info" style="max-width:520px;text-align:left">Приложение попросит доступ к камере и датчику движения. Разрешите оба.${roomItems().length ? ' Сначала наведите телефон на якорь.' : ''}</div>`) : '';
   st.innerHTML = `<div class="overlay"><h2>${EX[b.kind].name}</h2><p>${esc(EX[b.kind].how())}</p>
-    ${DB.cfg.leftHand && b.kind !== 'ar' ? `<div class="note warn" style="max-width:520px"><b>Касайтесь ${wd.ag} рукой</b>Помощник может поддержать руку.</div>` : ''}
+    ${b.kind === 'read' ? `<div class="note info" style="max-width:520px;text-align:left">${canListenRead() ? 'Приложение попросит доступ к микрофону и распознаванию речи: разрешите. Если ответ распознан неверно, помощник поправит его кнопкой.' : 'Пациент читает вслух, помощник отмечает ответ кнопками.'}</div>` : ''}
+    ${DB.cfg.leftHand && b.kind !== 'ar' && b.kind !== 'read' ? `<div class="note warn" style="max-width:520px"><b>Касайтесь ${wd.ag} рукой</b>Помощник может поддержать руку.</div>` : ''}
     ${sensor}
     ${b.kind === 'ar' ? roomPicker() : ''}
     <div class="ov-actions"><button class="btn btn-p" data-a="blockGo">Начать</button>${RUN.blocks.length > 1 ? '<button class="btn btn-s" data-a="runSkip">Пропустить это упражнение</button>' : ''}</div></div>`;
@@ -1404,6 +1457,7 @@ function blockLine(r){
       ? `${r.roomName ? '«' + r.roomName + '»: ' : ''}${r.nameN ? `назвал верно ${r.nameOk} из ${r.nameN}, ` : ''}найдено ${r.found} из ${r.found + r.missed}, сам без подсказки ${pct(r.noCue)}, средняя подсказка ${r.cueMean == null ? '—' : String(r.cueMean).replace('.', ',')} из 4, поворот до ${r.maxTurn}°${r.mode === 'demo' ? ' (демо)' : ''}`
       : `найдено целей ${r.found} из ${r.found + r.missed}, поворот корпуса до ${r.maxTurn}°${r.mode === 'demo' ? ' (демо)' : ''}`;
     case 'alert': return `точность ${pct(r.acc)}, реакция ${fmtSec(r.rt)}, ложных касаний ${r.fa}`;
+    case 'read': return r.n ? `прочитано сразу ${r.ok1} из ${r.n}, со второй попытки ${r.ok2}; ошибок ${wd.adv === 'слева' ? 'в начале' : 'в конце'} ${r.side}${r.trapN ? ` (в словах-ловушках ${r.trapSide} из ${r.trapN})` : ''}; подсказка в среднем ${String(r.cueMean).replace('.', ',')} из 3` : 'слов не было';
   }
   return '';
 }
@@ -1419,7 +1473,7 @@ function renderSessDone(){
 }
 
 /* ===================== МОДУЛИ УПРАЖНЕНИЙ ===================== */
-const MODS = {scan:SCAN, spt:SPT, ar:AR, alert:ALERT};
+const MODS = {scan:SCAN, spt:SPT, ar:AR, alert:ALERT, read:READ};
 function hintFade(st, ms = 6000){ const h = st.querySelector('.stage-hint'); if(h) setTimeout(() => h.classList.add('gone'), ms); }
 function stageMsg(st, text, ms = 1400){
   const old = st.querySelector('.stage-msg'); if(old) old.remove();
@@ -2176,6 +2230,270 @@ function ALERT(st, o){
   };
 }
 
+/* ---------- ЧТЕНИЕ при неглект-дислексии ----------
+   Адаптивные подсказки в задаче чтения, которые убираются по мере успеха (Turgut et al., 2018, РКИ).
+   Якорь у начала слова (Kartsounis & Warrington, 1989); касание якоря — зрительно-моторная подсказка (Worthington, 1996).
+   Слова-ловушки: если пропустить начало, получается другое слово (смех → мех). */
+const RD_WORDS = {
+  1:{w:'кот дом лес нос сыр чай суп лук мёд мяч жук мак кит шар сон дуб лист стол стул нож хлеб вода луна гора река окно утка гусь конь слон волк мост парк двор снег зима лето утро ночь день торт гриб бант зонт пень каша шкаф часы ваза юбка',
+     t:'смех скот гром крот мрак угол урок удар коса роса щель'},
+  2:{w:'книга ложка чашка кошка груша вишня арбуз банан ручка сумка шапка диван лампа полка ковёр дверь крыша стена сосна трава птица ветер дождь ягода повар школа кукла санки мышка зебра',
+     t:'спорт склад гроза забор экран шпион носок песок белка олень ствол слива город поход вклад парад наряд отряд пожар мешок поток каток пирог порог сурок улица'},
+  3:{w:'собака стакан окошко кресло платье куртка балкон берёза солнце облако голубь курица корова лошадь ворона яблоко огурец газета аптека чайник одеяло внучка молоко',
+     t:'машина дорога оплата лавина болото золото компот кролик горшок остров огород платок цветок восход угроза тюлень зелень полоса'},
+  4:{w:'тарелка подушка морковь капуста помидор рубашка ботинок зеркало кровать автобус трамвай самолёт магазин учитель бабушка дедушка тетрадь медведь лягушка бабочка ромашка колбаса шоколад',
+     t:'телефон картина вершина рыбалка носорог пирожок молоток ремешок серебро скрепка ступень пароход переход'},
+  5:{w:'лестница больница карандаш черепаха кастрюля виноград апельсин мандарин картошка пуговица простыня телевизор велосипед сковорода подсолнух мороженое полотенце',
+     t:'зарплата единорог творожок'}
+};
+const RD_PHRASES = ['красный мяч','белый снег','тёплый чай','старый дом','синее море','зелёный лист','свежий хлеб','горячий суп','новая книга','большой слон','рыжий кот','сладкий мёд','высокая гора','тихая река','чистая вода','мягкий диван','яркое солнце','жёлтый банан','вкусный пирог','летний дождь','весёлый смех','тёмный лес','длинная дорога','полная чашка','круглый стол','зимний вечер'];
+const RD_SENT = ['Кот спит на окне','Мама варит суп','Дети играют в парке','Дедушка читает газету','На столе стоит чашка','Солнце светит ярко','Птица сидит на ветке','Бабушка печёт пирог','В саду растут яблоки','Сегодня тёплый день','Собака бежит домой','Папа чинит машину','Вечером идёт снег','Лампа стоит у кровати','Мы гуляем по улице','Ваза стоит на полке','Утром я пью чай','Река течёт под мостом'];
+const RD_LEVEL = ['', 'короткие слова', 'слова из 5 букв', 'слова из 6 букв', 'слова из 7 букв', 'длинные слова', 'слова у края экрана', 'два слова', 'два слова у края', 'предложения', 'предложения у края'];
+const RD_CUE = ['без подсказки', 'черта', 'черта и первая буква', 'коснуться черты'];
+const rdSplit = s => s.split(' ').filter(Boolean);
+function rdPick(lv, used){
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  if(lv <= 6){
+    const g = lv === 6 ? [2, 3, 4, 5] : [lv], norm = [], trap = [];
+    g.forEach(i => { norm.push(...rdSplit(RD_WORDS[i].w)); trap.push(...rdSplit(RD_WORDS[i].t)); });
+    if(lv === 5) trap.push(...rdSplit(RD_WORDS[4].t));
+    const want = Math.random() < .35 ? trap : norm;
+    let pool = want.filter(x => !used.has(x));
+    if(!pool.length) pool = [...norm, ...trap].filter(x => !used.has(x));
+    if(!pool.length){ used.clear(); pool = want; }
+    const text = pick(pool);
+    return {text, trap:trap.includes(text), edge:lv === 6};
+  }
+  const src = lv <= 8 ? RD_PHRASES : RD_SENT;
+  let pool = src.filter(x => !used.has(x)); if(!pool.length){ used.clear(); pool = src; }
+  return {text:pick(pool), trap:false, edge:lv === 8 || lv === 10};
+}
+const cSuf = (a, b) => { let n = 0; while(n < a.length && n < b.length && a[a.length - 1 - n] === b[b.length - 1 - n]) n++; return n; };
+const cPre = (a, b) => { let n = 0; while(n < a.length && n < b.length && a[n] === b[n]) n++; return n; };
+// Ответ пациента против целевого слова или фразы. side 'L': неглект слева, страдает начало; 'R': конец.
+// res: ok | side (ошибка со стороны неглекта) | far (с другой стороны) | other | none.
+// miss: сколько букв (слово) или слов (фраза) потеряно со стороны неглекта.
+function rdJudge(target, heard, side){
+  const L = side !== 'R';
+  const all = normRu(target).split(' '), tw = all.length === 1 ? all : all.filter(x => x.length > 1);
+  const hw = normRu(heard).split(' ').filter(Boolean);
+  if(!hw.length) return {res:'none', miss:0};
+  if(tw.length === 1){
+    const t = tw[0];
+    if(hw.includes(t)) return {res:'ok', miss:0};
+    let h = hw[0], best = -1;
+    for(const x of hw){ const s = Math.max(cSuf(t, x), cPre(t, x)); if(s > best){ best = s; h = x; } }
+    const cs = cSuf(t, h), cp = cPre(t, h);
+    if(cs >= 2 && cs > cp) return {res:L ? 'side' : 'far', miss:t.length - cs};
+    if(cp >= 2 && cp > cs) return {res:L ? 'far' : 'side', miss:t.length - cp};
+    return {res:'other', miss:0};
+  }
+  const hv = hw.filter(x => x.length > 1);
+  let j = 0; for(const x of hv){ if(j < tw.length && x === tw[j]) j++; }
+  if(j === tw.length) return {res:'ok', miss:0};
+  let e = 0, k = hv.length - 1;
+  for(let i = tw.length - 1; i >= 0; i--){ while(k >= 0 && hv[k] !== tw[i]) k--; if(k < 0) break; e++; k--; }
+  let s = 0; k = 0;
+  for(let i = 0; i < tw.length; i++){ while(k < hv.length && hv[k] !== tw[i]) k++; if(k >= hv.length) break; s++; k++; }
+  if(e > s) return {res:L ? 'side' : 'far', miss:tw.length - e};
+  if(s > e) return {res:L ? 'far' : 'side', miss:tw.length - s};
+  return {res:'other', miss:0};
+}
+const canListenRead = () => !!SR && !ENV.framed && DB.cfg.readVoice;
+function READ(st, o){
+  const L = DB.cfg.side !== 'R', side = L ? 'L' : 'R', wd = w(), voiceOn = canListenRead();
+  st.innerHTML = `<div class="rd"><div class="rd-line" id="rdLine"><span class="rd-anc" id="rdAnc"></span><span class="rd-word" id="rdWord"></span></div>
+    <div class="rd-say" id="rdSay"></div><div class="ar-bottom" id="rdBot"></div></div>
+    <div class="stage-hint">${voiceOn ? 'Читайте вслух целиком.' : 'Пациент читает вслух, помощник отмечает ответ.'} Начинайте с красной черты ${wd.adv}.</div>`;
+  const line = st.querySelector('#rdLine'), anc = st.querySelector('#rdAnc'), word = st.querySelector('#rdWord'), sayEl = st.querySelector('#rdSay'), bot = st.querySelector('#rdBot');
+  let level = clamp(o.level || 1, 1, 10), cue = clamp(DB.readCue == null ? 2 : DB.readCue, 0, 3);
+  let paused = false, done = false, cur = null, phase = 'idle', lis = null, lisId = 0, retried = false, timers = [], streak = 0, failRun = 0;
+  const used = new Set();
+  const M = {level0:level, cue0:cue, n:0, ok1:0, ok2:0, side:0, far:0, other:0, none:0, fail:0, cues:[], trapN:0, trapSide:0, auto:0, helper:0, ancTap:0, ancHelp:0, trials:[]};
+  const later = (fn, ms) => { const id = setTimeout(() => { if(!paused && !done) fn(); }, ms); timers.push(id); return id; };
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+  const stopListen = () => { lisId++; if(lis){ const l = lis; lis = null; try{ l.stop(); }catch(e){} } };
+  const setBot = html => { bot.innerHTML = html; };
+  const isPhrase = () => cur && cur.text.includes(' ');
+  const part = () => isPhrase() ? (L ? 'начало строки' : 'конец строки') : (L ? 'начало слова' : 'конец слова');
+  const helperBtns = () => `<button class="pill-btn light" data-rd="side">Ошибка ${L ? 'в начале' : 'в конце'}</button><button class="pill-btn light" data-rd="other">Другая ошибка</button><button class="pill-btn brand" data-rd="ok">Верно</button>`;
+  function render(){
+    word.innerHTML = [...cur.text].map((ch, i) => ch === ' ' ? '<span class="sp"> </span>' : `<span class="c" style="--i:${i}">${esc(ch)}</span>`).join('');
+    line.className = 'rd-line' + (L ? '' : ' rside') + (cur.edge ? (L ? ' edgeL' : ' edgeR') : '');
+    fit();
+  }
+  function fit(){
+    if(!cur) return;
+    const W = st.clientWidth, H = st.clientHeight, ph = isPhrase();
+    let fs = Math.min(H * (ph ? .15 : .26), ph ? 84 : 140);
+    line.style.fontSize = fs + 'px';
+    const avail = W * .8, wpx = word.scrollWidth + fs * .7;
+    if(wpx > avail) fs = Math.max(20, fs * avail / wpx);
+    line.style.fontSize = Math.round(fs) + 'px';
+    sayEl.style.top = Math.round(line.offsetTop + line.offsetHeight / 2 + Math.max(18, fs * .35)) + 'px';
+  }
+  function applyCue(c, pulse){
+    anc.className = 'rd-anc' + (c === 0 ? ' off' : c === 1 ? ' weak' : '') + (pulse ? ' pulse' : '');
+    word.querySelectorAll('.c.first').forEach(x => x.classList.remove('first'));
+    if(c >= 2){ const cs = word.querySelectorAll('.c'), f = L ? cs[0] : cs[cs.length - 1]; if(f) f.classList.add('first'); }
+  }
+  function next(){
+    if(paused || done) return;
+    clearTimers(); stopListen();
+    cur = {...rdPick(level, used), cue, lv:level, a1:null, a2:null, how:null, heard:'', t0:performance.now()};
+    used.add(cur.text);
+    word.className = 'rd-word'; sayEl.textContent = ''; setBot('');
+    render(); applyCue(cue, cue === 3);
+    if(cue === 3){
+      phase = 'anchor'; word.classList.add('hid');
+      sayEl.textContent = 'Коснитесь красной черты';
+      setBot(`<button class="pill-btn light" data-rd="reveal">Показать слово</button>`);
+      say(`Найдите красную черту ${wd.adv} и коснитесь её.`);
+      later(() => { if(phase === 'anchor'){ Snd.cue(sgn()); restartAnim(anc, 'flash'); } }, 6000);
+    }else{ phase = 'read'; later(startAnswer, 350); }
+  }
+  function reveal(byHelper){
+    if(phase !== 'anchor') return;
+    byHelper ? M.ancHelp++ : M.ancTap++;
+    phase = 'read'; sayEl.textContent = ''; setBot('');
+    anc.classList.remove('pulse');
+    const n = word.querySelectorAll('.c').length, step = Math.round(Math.min(120, 1600 / Math.max(1, n)));
+    word.style.setProperty('--st', step + 'ms');
+    word.classList.add('sweep'); word.classList.remove('hid'); void word.offsetWidth; word.classList.add('go');
+    later(() => { word.classList.remove('sweep', 'go'); startAnswer(); }, n * step + 350);
+  }
+  function startAnswer(){
+    phase = 'answer'; retried = false;
+    setBot(helperBtns());
+    if(voiceOn) waitQuiet(listen);
+    else sayEl.textContent = 'Пациент читает вслух. Отметьте ответ.';
+  }
+  function waitQuiet(cb, t0 = Date.now()){
+    let sp = false; try{ sp = speechSynthesis.speaking; }catch(e){}
+    if(sp && Date.now() - t0 < 9000){ later(() => waitQuiet(cb, t0), 200); return; }
+    later(cb, 250);
+  }
+  function listen(){
+    if(phase !== 'answer' && phase !== 'retry') return;
+    stopListen();
+    const id = lisId;
+    sayEl.innerHTML = '<span class="rd-mic"><i></i>Слушаю…</span>';
+    lis = listenOnce(r => {
+      if(id !== lisId || paused || done) return;
+      lis = null;
+      const heard = ((r.finals && r.finals.length) ? r.finals.join(' ') : (r.texts[r.texts.length - 1] || '')).trim();
+      if(!heard){
+        if(r.err === 'not-allowed' || r.err === 'service-not-allowed'){ sayEl.textContent = 'Нет доступа к микрофону. Отметьте ответ кнопкой.'; return; }
+        if(!retried){ retried = true; listen(); return; }
+        sayEl.innerHTML = 'Не услышал ответ. <button class="linkbtn" data-rd="again">Слушать ещё раз</button>';
+        return;
+      }
+      const j = rdJudge(cur.text, heard, side);
+      result(j.res, 'voice', heard, j.miss);
+    });
+    lis.onInterim = tx => { if(id === lisId && tx.length) sayEl.innerHTML = `<span class="rd-mic"><i></i>${esc(tx[tx.length - 1])}</span>`; };
+  }
+  function markMiss(miss){
+    if(isPhrase()){
+      const groups = [[]]; word.childNodes.forEach(n => { if(n.classList.contains('sp')) groups.push([]); else groups[groups.length - 1].push(n); });
+      const k = clamp(miss || 1, 1, groups.length - 1);
+      (L ? groups.slice(0, k) : groups.slice(groups.length - k)).flat().forEach(x => x.classList.add('miss'));
+    }else{
+      const cs = [...word.querySelectorAll('.c')], k = clamp(miss || Math.ceil(cs.length / 3), 1, cs.length - 1);
+      (L ? cs.slice(0, k) : cs.slice(cs.length - k)).forEach(x => x.classList.add('miss'));
+    }
+  }
+  function result(res, how, heard, miss){
+    if(!cur) return;
+    stopListen(); clearTimers();
+    const att = cur.a1 === null ? 1 : 2;
+    if(att === 1){ cur.a1 = res; cur.how = how; cur.heard = (heard || '').slice(0, 60); } else cur.a2 = res;
+    word.classList.remove('sweep', 'go', 'hid');
+    if(res === 'ok'){
+      phase = 'fb'; word.classList.add('okw'); Snd.ok();
+      sayEl.textContent = att === 1 ? 'Верно!' : 'Верно, со второй попытки!';
+      setBot(how === 'voice' ? `<button class="pill-btn light" data-rd="undo">Ошибка ${L ? 'в начале' : 'в конце'}</button>` : '');
+      later(endTrial, how === 'voice' ? 1700 : 900);
+      return;
+    }
+    if(att === 1){
+      phase = 'retry'; retried = false; Snd.soft();
+      if(res === 'side'){ markMiss(miss); applyCue(Math.max(cue, 2), true); } else applyCue(Math.max(cue, 1), false);
+      sayEl.innerHTML = heard ? `Услышал: «${esc(heard)}»` : '';
+      setBot(helperBtns());
+      say(res === 'side' ? `Посмотрите на ${part()}. Прочитайте ещё раз.` : 'Прочитайте ещё раз, внимательно.', true, () => { if(phase === 'retry' && voiceOn) later(listen, 200); });
+      return;
+    }
+    phase = 'fb';
+    word.querySelectorAll('.miss').forEach(x => x.classList.remove('miss')); applyCue(Math.max(cue, 2), false);
+    sayEl.innerHTML = `${isPhrase() ? 'Читается так' : 'Это слово'}: <b>${esc(cur.text)}</b>. Повторите вслух.`;
+    setBot('');
+    say(`${isPhrase() ? '' : 'Это слово: '}${cur.text}. Повторите вслух.`, true, () => later(endTrial, 1800));
+  }
+  function endTrial(){
+    if(!cur) return;
+    stopListen(); clearTimers();
+    const a1 = cur.a1 || 'none';
+    M.n++; M.cues.push(cur.cue);
+    if(a1 === 'ok') M.ok1++;
+    else{ M[a1]++; if(cur.a2 === 'ok') M.ok2++; else M.fail++; }
+    if(cur.trap){ M.trapN++; if(a1 === 'side') M.trapSide++; }
+    cur.how === 'voice' ? M.auto++ : M.helper++;
+    if(M.trials.length < 80) M.trials.push({w:cur.text, lv:cur.lv, cue:cur.cue, a1, a2:cur.a2, h:cur.heard || undefined, s:Math.round((performance.now() - cur.t0) / 100) / 10});
+    adapt(a1);
+    cur = null; phase = 'idle';
+    later(next, 450);
+  }
+  function adapt(a1){
+    const c0 = cue, l0 = level;
+    if(a1 === 'ok'){
+      failRun = 0; streak++;
+      if(streak >= 3){ streak = 0; if(cue > 0) cue--; else if(level < 10){ level++; cue = 1; } }
+    }else{
+      streak = 0; failRun++;
+      if(a1 === 'side' && cue < 3) cue++;
+      else if(failRun >= 2 && cue < 3){ cue++; failRun = 0; }
+      else if(failRun >= 2 && cue === 3 && level > 1){ level--; failRun = 0; }
+    }
+    if(level > l0) say(level >= 9 && l0 < 9 ? 'Отлично! Теперь целые предложения.' : level >= 7 && l0 < 7 ? 'Отлично! Теперь по два слова.' : 'Отлично! Задание становится сложнее.', true);
+    else if(cue < c0 && cue === 0) say('Теперь без черты. Начинайте читать с первой буквы.', true);
+    else if(cue < c0 && c0 === 3) say('Теперь слово появляется сразу. Начинайте с красной черты.', true);
+  }
+  const onClick = e => {
+    const b = e.target.closest('[data-rd]'); if(!b || paused || done) return;
+    const a = b.dataset.rd;
+    if(a === 'reveal'){ reveal(true); return; }
+    if(a === 'again'){ retried = false; listen(); return; }
+    if(a === 'undo' && phase === 'fb' && cur){
+      if(cur.a2 === 'ok') cur.a2 = null; else{ cur.a1 = null; cur.how = 'helper'; }
+      word.classList.remove('okw'); result('side', 'helper', cur.heard, 0); return;
+    }
+    if((a === 'ok' || a === 'side' || a === 'other') && (phase === 'answer' || phase === 'retry' || phase === 'read')) result(a, 'helper', '', 0);
+  };
+  const onDown = e => {
+    if(phase !== 'anchor' || paused || done || e.target.closest('[data-rd]')) return;
+    const r = anc.getBoundingClientRect(), pad = 56;
+    if(e.clientX >= r.left - pad && e.clientX <= r.right + pad && e.clientY >= r.top - pad && e.clientY <= r.bottom + pad){ Snd.ok(); reveal(false); }
+    else{ Snd.cue(sgn()); restartAnim(anc, 'flash'); }
+  };
+  const onResize = () => fit();
+  st.addEventListener('click', onClick); st.addEventListener('pointerdown', onDown); window.addEventListener('resize', onResize);
+  hintFade(st, 7000);
+  waitQuiet(next);
+  return {
+    pause(){ paused = true; clearTimers(); stopListen(); try{ speechSynthesis.cancel(); }catch(e){} },
+    resume(){ paused = false; cur = null; phase = 'idle'; next(); },
+    finish(){
+      done = true; clearTimers(); stopListen();
+      st.removeEventListener('click', onClick); st.removeEventListener('pointerdown', onDown); window.removeEventListener('resize', onResize);
+      DB.readCue = cue;
+      return {level0:M.level0, level1:level, cue0:M.cue0, cue1:cue, n:M.n, ok1:M.ok1, ok2:M.ok2, side:M.side, far:M.far, other:M.other, none:M.none, fail:M.fail,
+        cueMean:M.cues.length ? Math.round(mean(M.cues) * 10) / 10 : null, trapN:M.trapN, trapSide:M.trapSide, auto:M.auto, helper:M.helper,
+        ancTap:M.ancTap, ancHelp:M.ancHelp, voice:voiceOn, trials:M.trials};
+    }
+  };
+}
+
 /* ===================== ДЕМО-ДАННЫЕ ===================== */
 function demoTest(form, ts, pNeg, pInt, seed){
   const rnd = mulberry32(seed), items = genTest(form).items, tg = items.filter(i => i.t);
@@ -2215,20 +2533,21 @@ function makeDemo(){
   d.cbs.push(cb('demo-c1', start, 'cur', [2,2,3,1,2,2,2,1,1,1]), cb('demo-c2', start + 9e5, 'pt', [0,1,1,0,1,0,1,0,0,1]),
     cb('demo-c3', start + 9 * day - 3600e3 * 2, 'cur', [1,1,2,1,1,1,1,1,0,1]), cb('demo-c4', start + 9 * day - 3600e3 * 2 + 9e5, 'pt', [1,1,1,0,1,1,1,0,0,1]));
   d.tests.push(demoTest(1, start + 18e5, .42, .97, 11), demoTest(2, start + 4 * day + 18e5, .66, 1, 12), demoTest(3, start + 9 * day - 3600e3, .86, 1, 13));
-  const lv = {spt:1, scan:1, ar:1, alert:1};
+  const lv = {spt:1, scan:1, ar:1, alert:1, read:1};
   for(let i = 0; i < 9; i++){
     const ts = start + i * day + 3600e3 * 5, mode = i < 5 ? 'bottom' : 'mid';
     const up = k => { const l0 = lv[k]; if(rnd() < .55) lv[k] = Math.min(10, lv[k] + 1); return [l0, lv[k]]; };
-    const [a0, a1] = up('spt'), [b0, b1] = up('scan'), [c0, c1] = up('ar'), [e0, e1] = up('alert');
+    const [a0, a1] = up('spt'), [b0, b1] = up('scan'), [c0, c1] = up('ar'), [e0, e1] = up('alert'), [r0, r1] = up('read');
     const neg = .55 + i * .04 + rnd() * .05;
     d.sessions.push({id:'demo-s' + i, ts, sec:1500, mode, leftHand:false, head:false, blocks:[
       {kind:'spt', planMin:mode === 'bottom' ? 11 : 7, sec:mode === 'bottom' ? 660 : 420, level0:a0, level1:a1, probes:14, hits:10 + Math.round(i / 3), rt:.9 - i * .03, zones:[[5,5],[5,4],[4,1 + Math.round(i / 3)]]},
       {kind:'scan', planMin:7, sec:mode === 'bottom' ? 420 : 540, level0:b0, level1:b1, sheets:5, negRate:neg, intRate:.97, fp:1, cues:9 - Math.round(i * .7), early:2, oriented:null},
       {kind:'ar', planMin:4, sec:mode === 'bottom' ? 240 : 360, level0:c0, level1:c1, target:'home', found:5 + Math.round(i / 2), missed:Math.max(0, 2 - Math.floor(i / 4)), meanTime:11 - i * .5, maxTurn:35 + i * 5, mode:'gyro', cueMean:Math.round((2.7 - i * .22 + (rnd() - .5) * .3) * 10) / 10, noCue:Math.min(1, .08 + i * .07), actDone:4 + Math.round(i / 2), actFail:1},
-      {kind:'alert', planMin:3, sec:180, level0:e0, level1:e1, trials:70, hits:52, miss:4, fa:3, acc:.9 + i * .005, rt:.61 - i * .01, rtSD:.14}
+      {kind:'alert', planMin:3, sec:180, level0:e0, level1:e1, trials:70, hits:52, miss:4, fa:3, acc:.9 + i * .005, rt:.61 - i * .01, rtSD:.14},
+      {kind:'read', planMin:4, sec:240, level0:r0, level1:r1, cue0:Math.max(0, 3 - Math.floor(i / 3)), cue1:Math.max(0, 3 - Math.floor((i + 1) / 3)), n:18, ok1:7 + i, ok2:Math.max(1, 5 - Math.floor(i / 2)), side:Math.max(1, 9 - i), far:0, other:1, none:0, fail:Math.max(0, 3 - Math.floor(i / 2)), cueMean:Math.round((2.6 - i * .25) * 10) / 10, trapN:6, trapSide:Math.max(0, 4 - Math.floor(i / 2)), auto:16, helper:2, voice:true, trials:[]}
     ]});
   }
-  d.levels = lv;
+  d.levels = lv; d.readCue = 1;
   d.rooms = [demoRoom()]; d.roomId = 'demo-room';
   for(let i = 0; i < 10; i++){
     const ts = start + i * day + 3600e3 * 10, k = isoDay(ts), yesN = Math.max(0, Math.round(5 - i * .4 + (rnd() - .5) * 1.5));
@@ -2312,6 +2631,7 @@ const ACT = {
     render();
   },
   calStart: () => runCalib(),
+  readSet: el => { const v = +el.dataset.v; if(el.dataset.k === 'cue') DB.readCue = v; else DB.levels.read = v; save(); const y = window.scrollY; render(); window.scrollTo(0, y); },
   cfgSet: el => { DB.cfg[el.dataset.k] = el.dataset.v; save(); const y = window.scrollY; render(); window.scrollTo(0, y); },
   openRoom: () => openRoom(MODE === 'run' ? 'run' : view, curRoom() && !curRoom().demo ? curRoom().id : null),
   roomNew: () => {
