@@ -214,7 +214,7 @@ input[type="text"],input[type="number"],input[type="date"],select{border:1px sol
     </button>
     <a class="mode" href="https://nauryzbay-tura.github.io/Tura-apps/hand/">
       <span class="ic">4</span><span class="t">Кисть</span><span class="go">›</span>
-      <span class="d">Отдельный модуль: «Яблоки» (кулак и ладонь), «Ягоды» (щипок), «Пианино» (отдельные пальцы), «Машинка» (подъём пальца с опорой на стол)</span>
+      <span class="d">Рука на парте: «Росток» (следы движения), «Сок» (сжатие и расслабление), «Шлагбаум» (подъём кисти), «Чистый стол» (скольжение руки); режимы «с помощью» и «зеркало»</span>
     </a>
     <button class="mode" type="button" data-go="report">
       <span class="ic">5</span><span class="t">Отчёт курса</span><span class="go">›</span>
@@ -1155,7 +1155,8 @@ function renderExercises() {
   }).join('');
   $$('#ex-list [data-ex]').forEach(b => b.addEventListener('click', () => openSession('exercise', b.dataset.ex)));
 }
-const HAND_NAMES = { k_apples: 'Кисть: «Яблоки»', k_berries: 'Кисть: «Ягоды»', k_piano: 'Кисть: «Пианино»', k_car: 'Кисть: «Машинка»' };
+const HAND_NAMES = { k_apples: 'Кисть: «Яблоки»', k_berries: 'Кисть: «Ягоды»', k_piano: 'Кисть: «Пианино»', k_car: 'Кисть: «Машинка»', k_sprout: 'Кисть: «Росток»', k_squeeze: 'Кисть: «Сок»', k_wrist: 'Кисть: «Шлагбаум»', k_wipe: 'Кисть: «Чистый стол»' };
+const MODE_RU = { assist: 'с помощью', mirror: 'зеркало' };
 function actName(id) { return EX[id]?.name || HAND_NAMES[id] || (id.startsWith('g_') && GAMES[id.slice(2)] ? `Игра «${GAMES[id.slice(2)].name}»` : id); }
 function pctChange(a, b) { return a ? (b - a) / a * 100 : null; }
 function renderReport() {
@@ -1187,7 +1188,7 @@ function renderReport() {
   const sum7 = vals.slice(3).reduce((a, b) => a + b, 0), active7 = vals.slice(3).filter(v => v > 0).length;
   $('#rep-dose-sum').textContent = `7 дней: ${sum7} · ${active7} из 7 дней`;
   const ss = (p.sessions || []).slice(0, 8);
-  $('#rep-sessions').innerHTML = ss.length ? ss.map(s => `<div class="row between small"><span>${esc(fromIso(s.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }))} · ${esc(actName(s.ex))}</span><span class="chip ${s.hint === 'good' ? 'good' : 'warn'}">${/^[gk]_/.test(s.ex) ? `${s.reps} засчит. · ${s.score || 0} очк.` : reps(s.reps)}${s.hint !== 'good' ? ' · ' + esc(FLAG_NAMES[s.hint] || s.hint) : ''}</span></div>`).join('') : '<p class="muted small">Подходов пока нет.</p>';
+  $('#rep-sessions').innerHTML = ss.length ? ss.map(s => `<div class="row between small"><span>${esc(fromIso(s.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }))} · ${esc(actName(s.ex))}${s.mode ? ' · ' + esc(MODE_RU[s.mode] || s.mode) : ''}</span><span class="chip ${s.hint === 'good' ? 'good' : 'warn'}">${/^[gk]_/.test(s.ex) ? `${s.reps} засчит. · ${s.score || 0} очк.` : reps(s.reps)}${s.hint !== 'good' ? ' · ' + esc(FLAG_NAMES[s.hint] || s.hint) : ''}</span></div>`).join('') : '<p class="muted small">Подходов пока нет.</p>';
 }
 const mvTxt = n => `${n} ${plural(n, 'засчитанное движение', 'засчитанных движения', 'засчитанных движений')}`;
 function reportText() {
@@ -1216,6 +1217,12 @@ function reportText() {
     if (h.berries) lv.push(`«Ягоды»: уровень ${h.berries.level || 1}`);
     if (h.piano) lv.push(`«Пианино»: чистых нажатий ${h.piano.clean ?? '—'}%`);
     if (h.car && h.car.bestLift) lv.push(`«Машинка»: подъём пальца до ${h.car.bestLift}% от калибровки`);
+    if (h.sprout) lv.push(`«Росток»: уровень ${h.sprout.level || 1}`);
+    if (h.squeeze && h.squeeze.bestLift) lv.push(`«Сок»: сжатие до ${h.squeeze.bestLift}% от калибровки`);
+    if (h.wrist && h.wrist.bestLift) lv.push(`«Шлагбаум»: подъём кисти до ${h.wrist.bestLift}% от калибровки`);
+    if (h.wipe) lv.push(`«Чистый стол»: дальность ${Math.round((h.wipe.R || 0) * 100)}`);
+    const ka = kss.filter(s => s.mode === 'assist').length, km = kss.filter(s => s.mode === 'mirror').length;
+    if (ka || km) lv.push(`режимы: ${kss.length - ka - km} сам, ${ka} с помощью, ${km} зеркало`);
     lines.push(`Кисть за 7 дней: ${kss.length} ${plural(kss.length, 'раунд', 'раунда', 'раундов')}, ${mvTxt(kss.reduce((a, s) => a + s.reps, 0))}${lv.length ? '. ' + lv.join('; ') : ''}`);
   }
   const last = (p.sessions || [])[0]; if (last && last.hint !== 'good') lines.push(`Главная подсказка по технике: ${HINTS[last.hint]}`);
@@ -1276,7 +1283,7 @@ const GICON = {
   boat: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><path d="M20 6v20" stroke="#56655F" stroke-width="1.6"/><path d="M21 7l11 17H21z" fill="#fff" stroke="#2747C7" stroke-width="1.4"/><path d="M19 10L10 24h9z" fill="#2747C7"/><path d="M6 27h28l-5 6H11z" fill="#B3372B"/><path d="M3 35c4-2 6 2 10 0s6 2 10 0 6 2 10 0" stroke="#2F6BFF" stroke-width="1.6" fill="none"/></svg>'
 };
 const GAME_CUE = { lean: 'корпус ровно', forward: 'сядьте прямо', hike: 'опустите плечо', elbow: 'выпрямите локоть', asym: 'вставайте ровно, на обе ноги' };
-Object.assign(FLAG_NAMES, { asym: 'перекос при вставании', weakside: 'малый наклон в сторону поражения', easy: 'много промахов', open: 'неполное раскрытие кисти', close: 'слабое сжатие', fist: 'щипок всей кистью', mass: 'двигаются соседние пальцы', lift: 'поднимались другие пальцы' });
+Object.assign(FLAG_NAMES, { asym: 'перекос при вставании', weakside: 'малый наклон в сторону поражения', easy: 'много промахов', open: 'неполное раскрытие кисти', close: 'слабое сжатие', fist: 'щипок всей кистью', mass: 'двигаются соседние пальцы', lift: 'поднимались другие пальцы', relax: 'долгое расслабление', small: 'малая амплитуда', restmove: 'движения в паузах' });
 Object.assign(HINTS, {
   asym: 'Вставайте ровно: опирайтесь на обе ноги одинаково.',
   weakside: 'Наклоняйтесь смелее в сторону поражения: туда наклон пока меньше.',
@@ -1285,7 +1292,10 @@ Object.assign(HINTS, {
   close: 'Сжимайте кулак плотнее.',
   fist: 'Берите мелкие предметы кончиками пальцев, остальные пальцы держите раскрытыми.',
   mass: 'Сгибайте один палец, соседние держите неподвижно.',
-  lift: 'Поднимайте один палец, остальные пальцы лежат на столе.'
+  lift: 'Поднимайте один палец, остальные пальцы лежат на столе.',
+  relax: 'После каждого сжатия расслабляйте кисть.',
+  small: 'Движение пока маленькое: важна каждая попытка, повторяйте каждый день.',
+  restmove: 'В паузах рука лежит спокойно, двигаться только по команде.'
 });
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pickOne = a => a[Math.floor(Math.random() * a.length)];
