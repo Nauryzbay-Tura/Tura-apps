@@ -232,6 +232,10 @@ input[type="text"],input[type="number"],input[type="date"],select{border:1px sol
   <div class="stack" id="game-intro">
     <div class="setup" id="g-setup"></div>
     <div class="seg" id="g-dur" role="group" aria-label="Длительность раунда"><button type="button" data-dur="60" aria-pressed="true">1 мин</button><button type="button" data-dur="90" aria-pressed="false">1,5 мин</button><button type="button" data-dur="120" aria-pressed="false">2 мин</button></div>
+    <div class="stack" id="g-side-wrap">
+      <span class="small muted">Поражённая кисть пациента</span>
+      <div class="seg" id="g-side" role="group" aria-label="Поражённая кисть"><button type="button" data-side="L">Левая</button><button type="button" data-side="R">Правая</button></div>
+    </div>
     <div class="stack" id="g-mode-wrap" hidden>
       <span class="small muted">Кто двигает</span>
       <div class="seg" id="g-mode" role="group" aria-label="Кто двигает"><button type="button" data-mode="self" aria-pressed="true">Сам</button><button type="button" data-mode="assist" aria-pressed="false">С помощью</button><button type="button" data-mode="mirror" aria-pressed="false">Зеркало</button></div>
@@ -422,7 +426,7 @@ const SETUP = {
   <text x="196" y="134" font-size="11" font-weight="600" fill="currentColor">40–60 см</text>
   <defs><marker id="ah2" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L6 3 L0 6z" fill="currentColor"/></marker></defs>
 </svg>
-<ul><li>Планшет на подставке, экраном к пациенту, в 40–60 см от кончиков пальцев.</li><li>Предплечье и ладонь на столе, под предплечьем сложенное полотенце. Пальцы смотрят на экран.</li><li>Камера планшета видит кисть сверху и спереди. Если кисть обрезана нижним краем кадра, отодвиньте планшет дальше или поставьте его ниже.</li><li>На экране кисть как в зеркале и крупно: игра сама приближает её. Справа линейка с этажами.</li><li>После «Играть с камерой» идёт проверка кадра: когда все пункты зелёные, игра начнётся.</li></ul>`
+<ul><li>Планшет на подставке, экраном к пациенту, в 40–60 см от кончиков пальцев.</li><li>Предплечье и ладонь на столе, под предплечьем сложенное полотенце. Пальцы смотрят на экран.</li><li>Камера планшета видит кисть сверху и спереди. Если кисть обрезана нижним краем кадра, отодвиньте планшет дальше или поставьте его ниже.</li><li>На экране кисть как в зеркале и крупно: игра сама приближает её. Сбоку шкала движения.</li><li>После «Играть с камерой» идёт проверка кадра: когда все пункты зелёные, игра начнётся.</li></ul>`
 };
 const hs = (p, id) => (p.hand && p.hand[id]) || {};
 const unitOf = (id, n) => { const u = HG[id].unit; return `${n} ${plural(n, u[0], u[1], u[2])}`; };
@@ -524,21 +528,26 @@ function tipRel(lm) {
   return FINGERS.map(f => { const t = P(f.tip), b = P(f.mcp), d = { x: t.x - b.x, y: t.y - b.y }; return [(d.x * u.x + d.y * u.y) / L, (d.x * v.x + d.y * v.y) / L]; });
 }
 function dispH(lm, i) { const p = lm[i], u = GE.mirror ? 1 - p.x : p.x, V = GE.view; return V ? { x: ((u - V.cu) * V.z + 0.5) * GE.aspect, y: (p.y - V.cv) * V.z + 0.5 } : { x: u * GE.aspect, y: p.y }; }
-// Играет только поражённая кисть. MediaPipe ставит метку руки по силуэту так, будто ладонь смотрит в камеру в зеркальном кадре.
-// Наш кадр не зеркальный: если ладонь смотрит в камеру (Яблоки, Ягоды, Пианино), метка обратная;
-// если в камеру смотрит тыл кисти (Машинка: ладонь на столе), метка верная. Проверено на фото кисти и его зеркальной копии.
-let handFlip = false; try { handFlip = localStorage.getItem('tura-hand-flip') === '1'; } catch (e) { }
-function realSide(lab) {
-  if (lab !== 'Left' && lab !== 'Right') return null;
-  let r = lab === 'Right' ? 'R' : 'L';
-  if (!(GE.game && GE.game.view === 'table')) r = r === 'R' ? 'L' : 'R';
+// Играет только поражённая кисть (в режиме «Зеркало» — здоровая). Переключатель инструктора хранится под новым ключом:
+// прежний относился к старому способу определения стороны.
+let handFlip = false; try { handFlip = localStorage.getItem('tura-hand-flip2') === '1'; } catch (e) { }
+// Сторона руки по порядку пальцев на изображении, без метки «Left/Right» модели: та на записи с телефона
+// ошибалась сериями. Ось кисти (запястье → основание среднего пальца) и направление «мизинец → указательный»:
+// у правой кисти ладонью вниз (тыл к камере) указательный справа от оси, если смотреть вдоль пальцев к камере;
+// у кисти ладонью к камере — наоборот. Знак векторного произведения не зависит от поворота кисти в кадре.
+function sideOf(lm) {
+  const ax = lm[9].x - lm[0].x, ay = lm[9].y - lm[0].y, vx = lm[5].x - lm[17].x, vy = lm[5].y - lm[17].y;
+  const cr = ax * vy - ay * vx, n = Math.hypot(ax, ay) * Math.hypot(vx, vy);
+  if (!n || Math.abs(cr) / n < 0.15) return null; // кисть ребром: не голосуем
+  const table = GE.game && GE.game.view === 'table';
+  let r = (table ? cr < 0 : cr > 0) ? 'R' : 'L';
   if (handFlip) r = r === 'R' ? 'L' : 'R';
   return r;
 }
 function pickHand(res) {
   const L = (res && res.landmarks) || []; if (!L.length) return null;
   const H = res.handedness || res.handednesses || [], W = res.worldLandmarks || [], side = playSide();
-  const sides = L.map((lm, i) => realSide(H[i] && H[i][0] && H[i][0].categoryName));
+  const sides = L.map(lm => sideOf(lm));
   let best = sides.findIndex((r, i) => r === side && W[i]);
   if (best >= 0 && GE.lastWrist && sides.filter(r => r === side).length > 1) { let bd = 9; L.forEach((lm, i) => { if (sides[i] !== side || !W[i]) return; const d = Math.hypot(lm[0].x - GE.lastWrist.x, lm[0].y - GE.lastWrist.y); if (d < bd) { bd = d; best = i; } }); }
   if (L.length > 1 && best >= 0) { GE.votes.push(side); if (GE.votes.length > 20) GE.votes.shift(); GE.lastWrist = { x: L[best][0].x, y: L[best][0].y }; return { lm: L[best], w: W[best], lab: H[best][0].categoryName }; }
@@ -608,7 +617,7 @@ function idlePose(extra) { return Object.assign({ x: 0.5, y: 0.62, L: HAND_L, si
 const GE = { id: null, src: null, running: false, paused: false, raf: 0, tPrev: 0, time: 0, dur: 60, gain: 1.5, phase: 'calib', phaseT: 0, game: null, inp: null, ema: null, ref: null, R: null, tipX: null, calBuf: [], parts: [], ptr: { x: null, y: null, down: false, mouse: false }, aspect: 0.75, mirror: false, stream: null, speed: 1, missingT: 0, missBanner: false, lastCue: {}, clock: 0, tok: 0, lastVT: -1, lastRes: null, wrongT: 0, view: null, chk: null, RE: null, RT: null, RTSD: null, RESD: null, votes: [], hist: [], lastWrist: null, viewOff: 1 };
 const gcv = $('#gcanvas'), gx = gcv.getContext('2d');
 const gvideo = document.createElement('video'); gvideo.muted = true; gvideo.playsInline = true; gvideo.setAttribute('playsinline', '');
-window.__tura = { GE, ensureModel, store: () => store };
+window.__tura = { GE, ensureModel, store: () => store, sideOf: (...a) => sideOf(...a), buildHand: (...a) => buildHand(...a) };
 function sayCue(key, text, gap = 6) { const now = performance.now(); if (now - (GE.lastCue[key] || -1e9) < gap * 1000) return; GE.lastCue[key] = now; say(text); }
 let bannerTimer = 0;
 function banner(text, sticky, secs = 1.6) { const b = $('#g-banner'); if (b.textContent !== text) b.textContent = text; b.hidden = false; clearTimeout(bannerTimer); if (!sticky) bannerTimer = setTimeout(() => { b.hidden = true; }, secs * 1000 / (GE.speed || 1)); }
@@ -1660,7 +1669,8 @@ function frameChecks(inp) {
   const seen = inp.ok || inp.wrong;
   items.push({ ok: seen, t: 'Кисть видна' });
   if (!seen) return { ok: false, items, msg: table ? 'Положите кисть на стол перед планшетом: камера её пока не видит' : 'Поднимите кисть ладонью к камере' };
-  items.push({ ok: !inp.wrong, t: inp.wrong ? `Это ${sideNom(inp.seen)} рука, нужна ${sideNom(side)}` : `Рука ${sideNom(side)}` });
+  const why = GE.mode === 'mirror' ? 'здоровая, режим «Зеркало»' : 'поражённая';
+  items.push({ ok: !inp.wrong, t: inp.wrong ? `Это ${sideNom(inp.seen)} рука, нужна ${sideNom(side)} (${why})` : `Рука ${sideNom(side)} (${why})` });
   if (inp.wrong) return { ok: false, items, msg: wrongText(inp.seen) };
   const r = inp.lm, xs = r.map(p => p.x), ys = r.map(p => p.y), m = 0.02;
   const full = Math.min(...xs) > m && Math.max(...xs) < 1 - m && Math.min(...ys) > m && Math.max(...ys) < 1 - m;
@@ -1704,13 +1714,14 @@ const MODE_NOTES = {
   assist: 'Инструктор или родственник помогает движению поражённой руки, пациент старается двигать вместе с ним. В отчёте раунд отмечен «с помощью».',
   mirror: 'Зеркальная терапия: двигается здоровая рука, а на экране она выглядит как поражённая. Поражённая рука лежит рядом вне кадра и пытается повторять. В отчёте отмечено «зеркало».'
 };
-function setMode(m) { GE.mode = m; $$('#g-mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); $('#g-mode-note').textContent = MODE_NOTES[m]; }
+function renderSidePick() { const s = cur().side; $$('#g-side button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === s)); $('#game-goal').textContent = `${HG[GE.id].goal} · играет ${sideNom(playSide())} кисть${GE.mode === 'mirror' ? ' (здоровая, зеркало)' : ''}`; }
+function setMode(m) { GE.mode = m; $$('#g-mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); $('#g-mode-note').textContent = MODE_NOTES[m]; if (GE.id) renderSidePick(); }
 function openGame(id) {
   stopGame(); GE.id = id;
   const g = HG[id], p = cur();
   $('#h-game').textContent = g.name; $('#game-goal').textContent = `${g.goal} · ${sideName(p.side)} кисть`; $('#game-how').textContent = g.how;
   $('#g-gain-wrap').hidden = !g.cursor;
-  $('#g-mode-wrap').hidden = !g.desk; if (!g.desk) GE.mode = 'self'; setMode(GE.mode);
+  $('#g-mode-wrap').hidden = !g.desk; setMode('self'); renderSidePick();
   $('#g-setup').innerHTML = SETUP[g.view || 'palm'] + (id === 'wipe' ? '<p class="small"><b>Для этой игры:</b> под кистью полотенце или салфетка, чтобы рука скользила по столу.</p>' : '');
   $('#game-intro').hidden = false; $('#game-controls').hidden = true; $('#game-result').hidden = true;
   $$('#g-dur button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.dur) === GE.dur));
@@ -1852,10 +1863,11 @@ function renderGameResult(r) {
 $$('#game-src [data-gsrc]').forEach(b => b.addEventListener('click', () => startGame(b.dataset.gsrc)));
 $$('#g-dur button').forEach(b => b.addEventListener('click', () => { GE.dur = Number(b.dataset.dur); $$('#g-dur button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
 $$('#g-mode button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$$('#g-side button').forEach(b => b.addEventListener('click', () => { const p = cur(); p.side = b.dataset.side; saveStore(); renderSidePick(); }));
 $$('#g-gain button').forEach(b => b.addEventListener('click', () => { GE.gain = Number(b.dataset.gain); $$('#g-gain button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
 $('#g-pause').addEventListener('click', e => { if (!GE.running) return; GE.paused = !GE.paused; e.currentTarget.textContent = GE.paused ? 'Продолжить' : 'Пауза'; if (GE.paused) banner('Пауза', true); else hideBanner(); });
 $('#g-stop').addEventListener('click', endGame);
-$('#g-flip').addEventListener('click', () => { handFlip = !handFlip; try { localStorage.setItem('tura-hand-flip', handFlip ? '1' : '0'); } catch (e) { } GE.wrongT = 0; $('#g-flip').hidden = true; toast('Распознавание стороны руки переключено на этом устройстве'); });
+$('#g-flip').addEventListener('click', () => { handFlip = !handFlip; try { localStorage.setItem('tura-hand-flip2', handFlip ? '1' : '0'); } catch (e) { } GE.wrongT = 0; $('#g-flip').hidden = true; toast('Распознавание стороны руки переключено на этом устройстве'); });
 function gPtr(e) { const r = gcv.getBoundingClientRect(); GE.ptr.x = (e.clientX - r.left) / r.width * GE.aspect; GE.ptr.y = (e.clientY - r.top) / r.height; GE.ptr.mouse = e.pointerType === 'mouse'; }
 gcv.addEventListener('pointerdown', e => { if (GE.src !== 'touch' || !GE.running) return; try { gcv.setPointerCapture(e.pointerId); } catch (x) { } GE.ptr.down = true; gPtr(e); e.preventDefault(); });
 gcv.addEventListener('pointermove', e => { if (GE.src !== 'touch') return; gPtr(e); });
