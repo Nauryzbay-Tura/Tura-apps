@@ -417,7 +417,8 @@ const EX = {
   abd: { name: 'Отведение руки в сторону', kind: 'arm', plane: 'abd', target: 10, unit: '°', how: 'Сидя, камера спереди. Отводите прямую руку в сторону и вверх до отметки, корпус не наклоняйте.' },
   elbow: { name: 'Сгибание локтя', kind: 'elbow', target: 12, unit: '°', how: 'Сидя, рука вдоль тела. Сгибайте локоть, поднося кисть к плечу; плечо остаётся на месте.' },
   sts: { name: 'Вставание со стула', kind: 'sts', target: 8, unit: '', how: 'Стул без колёс, камера спереди или под 45°, в кадре видны колени и стопы. Встаньте полностью и сядьте.' },
-  knee: { name: 'Подъём колена сидя', kind: 'knee', target: 10, unit: '', how: 'Сидя на стуле, камера спереди, видны колени и стопы. Поднимайте колено и ставьте стопу обратно.' }
+  knee: { name: 'Подъём колена сидя', kind: 'knee', target: 10, unit: '', how: 'Сидя на стуле, камера спереди, видны колени и стопы. Поднимайте колено и ставьте стопу обратно.' },
+  shift: { name: 'Перенос веса стоя', kind: 'shift', target: 10, unit: '', how: 'Стоя у опоры: спереди стол или спинка устойчивого стула, стопы на ширине таза, рядом страхующий. Камера спереди на 2–2,5 м, в кадре вы целиком, от головы до стоп. Переносите вес на поражённую ногу и возвращайтесь, затем на здоровую. Двигается таз, плечи остаются над ним: перенос с наклоном корпуса не засчитывается.' }
 };
 const TESTS = {
   sts5: { name: '5 вставаний со стула (5xSTS)', short: '5 вставаний', how: 'Камера под 45° на уровне таза, в кадре стул и пациент целиком. Руки скрещены на груди, по команде пациент 5 раз встаёт и садится как можно быстрее. Старт считается с начала первого подъёма.', metric: v => sec(v.t5), better: 'low', key: 't5', unit: 'с' },
@@ -433,10 +434,15 @@ const HINTS = {
   partial: 'Поднимайте до отметки цели на экране.',
   shoulder: 'Прижмите плечо к корпусу: двигается только предплечье.',
   back: 'Держите спину прямо, не отклоняйтесь назад.',
+  trunk: 'Переносите вес тазом, а плечи держите ровно над ним: корпус в сторону не наклоняйте.',
+  stoop: 'Стойте прямо: не наклоняйтесь вперёд.',
+  step: 'Стопы стоят на месте: не переставляйте и не отрывайте их от пола.',
+  weightaff: 'Переносите вес смелее на поражённую ногу: туда пока меньше. Страхующий рядом.',
+  shiftpart: 'Переносите вес дальше, до отметки цели: таз над поражённой стопой.',
   good: 'Хорошая техника. Продолжайте в том же темпе.'
 };
-const FLAG_NAMES = { lean: 'наклон в сторону', forward: 'наклон вперёд', hike: 'подъём плеча', elbow: 'согнутый локоть', partial: 'неполная амплитуда', shoulder: 'движение плеча', back: 'отклонение назад' };
-const FLAG_ORDER = ['lean', 'forward', 'hike', 'shoulder', 'back', 'elbow', 'partial'];
+const FLAG_NAMES = { trunk: 'наклон корпуса в сторону', stoop: 'наклон вперёд стоя', step: 'стопы сдвигались', weightaff: 'мало веса на поражённую ногу', shiftpart: 'неполный перенос веса', lean: 'наклон в сторону', forward: 'наклон вперёд', hike: 'подъём плеча', elbow: 'согнутый локоть', partial: 'неполная амплитуда', shoulder: 'движение плеча', back: 'отклонение назад' };
+const FLAG_ORDER = ['trunk', 'stoop', 'step', 'lean', 'forward', 'hike', 'shoulder', 'back', 'elbow', 'partial'];
 
 // ================== Навигация ==================
 const HASH_VIEWS = ['home', 'tests', 'exercises', 'games', 'report'];
@@ -489,6 +495,10 @@ function features(fr) {
   const shW = Math.hypot(P(I.lsh).x - P(I.rsh).x, P(I.lsh).y - P(I.rsh).y) || 1e-3;
   const torsoVis = Math.min(vis(lm, I.lsh), vis(lm, I.rsh), vis(lm, I.lhip), vis(lm, I.rhip));
   const f = { lat, sag, shW, torsoVis, side: {} };
+  // Стойка: таз относительно стоп. По правилу рычага доля веса на левой ноге ≈ (таз − правая лодыжка) / (левая − правая).
+  // Таз здесь — замена общего центра масс, поэтому оценка верна, пока корпус стоит над тазом.
+  const aL = P(I.lan), aR = P(I.ran), span = aL.x - aR.x, hipW = Math.hypot(P(I.lhip).x - P(I.rhip).x, P(I.lhip).y - P(I.rhip).y) || 1e-3;
+  f.st = { vis: Math.min(vis(lm, I.lan), vis(lm, I.ran), vis(lm, I.lhip), vis(lm, I.rhip)), aL, aR, span, hipW, narrow: Math.abs(span) < hipW * 0.6, loadL: Math.abs(span) > 1e-3 ? clamp((hipM.x - aR.x) / span, -0.1, 1.1) : null };
   for (const s of ['L', 'R']) {
     const k = SIDES[s];
     const sh = angBetween(sub(W(k.el), W(k.sh)), sub(W(k.hip), W(k.sh)));
@@ -531,8 +541,24 @@ function makeBase(buf) {
   const m = fn => median(buf.map(fn).filter(v => v != null && isFinite(v)));
   const b = { lat: m(f => f.lat), sag: m(f => f.sag), side: {} };
   for (const s of ['L', 'R']) b.side[s] = { hike: m(f => f.side[s].hike), sh: m(f => f.side[s].sh), knY: m(f => f.side[s].knY) };
+  const ok = f => f.st && f.st.vis > 0.3;
+  b.st = { loadL: m(f => ok(f) ? f.st.loadL : null), span: m(f => ok(f) ? f.st.span : null), aLx: m(f => ok(f) ? f.st.aL.x : null), aLy: m(f => ok(f) ? f.st.aL.y : null), aRx: m(f => ok(f) ? f.st.aR.x : null), aRy: m(f => ok(f) ? f.st.aR.y : null) };
   return b;
 }
+const otherSide = s => s === 'L' ? 'R' : 'L';
+function loadOn(st, s) { return st.loadL == null ? null : clamp(s === 'L' ? st.loadL : 1 - st.loadL, 0, 1); }
+// Ошибки переноса веса: корпус наклонился в сторону, наклон вперёд, стопы сдвинулись или оторвались
+function shiftFlags(f, b, lim = 7) {
+  const fl = [], st = f.st, bs = b.st;
+  if (Math.abs(f.lat - b.lat) > lim) fl.push('trunk');
+  if (b.sag != null && f.sag - b.sag > 15) fl.push('stoop');
+  if (bs && bs.span && st.vis > 0.3) {
+    const tol = Math.abs(bs.span) * 0.3;
+    if (Math.abs(st.aL.x - bs.aLx) > tol || Math.abs(st.aR.x - bs.aRx) > tol || bs.aLy - st.aL.y > tol * 0.8 || bs.aRy - st.aR.y > tol * 0.8) fl.push('step');
+  }
+  return fl;
+}
+function rebaseFeet(b, st) { if (!b || !b.st) return; Object.assign(b.st, { span: st.span, aLx: st.aL.x, aLy: st.aL.y, aRx: st.aR.x, aRy: st.aR.y }); }
 
 // Опорная длина голени (стабильна сидя и стоя)
 class ShankRef {
@@ -556,6 +582,8 @@ class ExerciseAnalyzer {
     if (this.kind === 'elbow') { this.hi = 80; this.lo = 35; this.mv = 40; }
     if (this.kind === 'sts') { this.hi = 0.7; this.lo = 0.35; this.mv = 0.42; }
     if (this.kind === 'knee') { this.hi = 0.22; this.lo = 0.08; this.mv = 0.12; }
+    // перенос веса: значение = (доля веса на ноге − 0,5) × 2; цель 0,4 = 70% веса на ноге
+    if (this.kind === 'shift') { this.hi = 0.4; this.lo = 0.1; this.mv = 0.18; this.maxClean = { L: 0, R: 0 }; this.leanMax = 0; this.stepHold = 0; this.lastSt = null; }
     this.cnt = { L: new Rep(this.hi, this.lo, this.mv), R: new Rep(this.hi, this.lo, this.mv) };
     this.target = this.ex.target;
   }
@@ -565,8 +593,10 @@ class ExerciseAnalyzer {
     if (this.kind === 'elbow') return q.armVis > 0.3 ? 180 - q.el : null;
     if (this.kind === 'sts') return sitRatio(f, this.sref);
     if (this.kind === 'knee') { const sh = this.sref.v; return sh && q.legVis > 0.4 ? (this.base.side[s].knY - q.knY) / sh : null; }
+    if (this.kind === 'shift') { const st = f.st; return st.vis > 0.3 && st.loadL != null && !st.narrow ? (loadOn(st, s) - 0.5) * 2 : null; }
   }
   flags(f, s) {
+    if (this.kind === 'shift') return shiftFlags(f, this.base, 7);
     const b = this.base, q = f.side[s], fl = [];
     if (this.kind === 'arm') {
       if (Math.abs(f.lat - b.lat) > 8) fl.push('lean');
@@ -589,10 +619,21 @@ class ExerciseAnalyzer {
     this.sref.push(f);
     if (!this.base) { this.buf.push(f); if (this.buf.length >= 10 && t - this.tStart > 0.5) this.base = makeBase(this.buf); return; }
     const evs = [];
+    if (this.kind === 'shift') this.lastSt = f.st;
     for (const s of ['L', 'R']) {
       const v = this.value(f, s); if (v == null) continue;
       const fl = this.flags(f, s); if (s === this.side) this.flagsNow = fl;
-      const ev = this.cnt[s].update(v, t, fl); if (ev && s === this.side) evs.push(ev);
+      if (this.kind === 'shift') {
+        if (s === this.side) {
+          this.leanMax = Math.max(this.leanMax, Math.abs(f.lat - this.base.lat));
+          if (fl.includes('step')) { this.stepHold += 1 / 30; if (this.stepHold > 2.5 && Math.abs(v) < 0.3) { rebaseFeet(this.base, f.st); this.stepHold = 0; } } else this.stepHold = 0;
+        }
+        if (!fl.length) this.maxClean[s] = Math.max(this.maxClean[s], 0.5 + v / 2);
+      }
+      const ev = this.cnt[s].update(v, t, fl);
+      // перенос с наклоном корпуса или со сдвигом стоп не засчитывается
+      if (ev && ev.type === 'rep' && this.kind === 'shift' && ev.rep.flags.some(k => k === 'trunk' || k === 'step')) { const c = this.cnt[s]; c.reps.pop(); ev.rep.partial = true; c.partials.push(ev.rep); ev.type = 'partial'; if (s === this.side) say(ev.rep.flags.includes('trunk') ? 'Корпус ровно' : 'Стопы на месте'); }
+      if (ev && s === this.side) evs.push(ev);
     }
     for (const ev of evs) {
       if (ev.type === 'rep') { const n = this.cnt[this.side].reps.length; tick(true); say(String(n)); if (n >= this.target) this.done = true; }
@@ -606,7 +647,12 @@ class ExerciseAnalyzer {
   }
   hud() {
     const c = this.cnt[this.side];
-    if (!this.base) return { big: '', sub: 'Замрите на секунду: запоминаю исходную позу', gauge: null };
+    if (!this.base) return { big: '', sub: this.kind === 'shift' ? 'Встаньте ровно на обе ноги: запоминаю исходную стойку' : 'Замрите на секунду: запоминаю исходную позу', gauge: null };
+    if (this.kind === 'shift') {
+      const st = this.lastSt, seen = st && st.vis > 0.3 && st.loadL != null, la = seen ? loadOn(st, this.side) : null;
+      const cue = this.flagsNow.map(k => FLAG_NAMES[k])[0] || '';
+      return { big: String(c.reps.length), small: '/ ' + this.target, sub: !seen ? 'Не вижу стопы: в кадре должны быть таз и стопы' : st.narrow ? 'Поставьте стопы на ширине таза' : `на поражённую ногу ${Math.round(la * 100)}% · цель ${Math.round((0.5 + this.hi / 2) * 100)}%`, gauge: { v: la, hi: 0.5 + this.hi / 2, max: 1 }, cue };
+    }
     const g = this.kind === 'sts' || this.kind === 'knee'
       ? { v: c.value, hi: this.hi, max: this.kind === 'sts' ? 1.1 : 0.6 }
       : { v: c.value, hi: this.hi, max: Math.max(150, this.hi * 1.3) };
@@ -616,14 +662,18 @@ class ExerciseAnalyzer {
   result() {
     const side = this.usedSide(), c = this.cnt[side];
     const attempts = [...c.reps, ...c.partials].sort((a, b) => a.t0 - b.t0);
-    const counts = {}; for (const r of attempts) { for (const k of r.flags) counts[k] = (counts[k] || 0) + 1; if (r.partial) counts.partial = (counts.partial || 0) + 1; }
+    // перенос веса, отклонённый из-за корпуса или стоп, — это ошибка техники, а не малая амплитуда
+    const blocked = r => this.kind === 'shift' && r.flags.some(k => k === 'trunk' || k === 'step');
+    const counts = {}; for (const r of attempts) { for (const k of r.flags) counts[k] = (counts[k] || 0) + 1; if (r.partial && !blocked(r)) counts.partial = (counts.partial || 0) + 1; }
     let hint = 'good', best = 0; for (const k of FLAG_ORDER) if ((counts[k] || 0) > best) { best = counts[k]; hint = k; }
+    if (this.kind === 'shift' && hint === 'partial') hint = 'shiftpart';
     const others = FLAG_ORDER.filter(k => k !== hint && counts[k]).map(k => `${FLAG_NAMES[k]} (${counts[k]})`);
     const peaks = c.reps.map(r => r.peak);
     return {
       kind: 'exercise', exId: this.id, side, sideSwitched: side !== this.side, reps: c.reps.length, partial: c.partials.length,
       attempts, hint, others, time: this.t - (this.tStart || 0),
-      maxPeak: peaks.length ? Math.max(...peaks) : (c.max || 0)
+      maxPeak: peaks.length ? Math.max(...peaks) : (c.max || 0),
+      shift: this.kind === 'shift' ? { rest: this.base && this.base.st.loadL != null ? loadOn(this.base.st, this.side) : null, maxAff: this.maxClean[this.side], maxHealthy: this.maxClean[otherSide(this.side)], healthyReps: this.cnt[otherSide(this.side)].reps.length, leanMax: this.leanMax } : null
     };
   }
 }
@@ -705,11 +755,12 @@ function buildPose(o) {
   const hipY = lerp(0.47, 0.04, s), hipZ = lerp(0.13, -0.25, s);
   const hipL = { x: X0 + 0.10, y: hipY, z: hipZ }, hipR = { x: X0 - 0.10, y: hipY, z: hipZ };
   const P = mid(hipL, hipR);
-  const sw = o.swing || 0;
+  const sw = o.swing || 0, shf = o.shift || 0;
+  hipL.x += shf; hipR.x += shf; P.x += shf;
   const leg = side => {
     const sx = side === 'L' ? 1 : -1, lift = (side === 'L' ? o.liftL : o.liftR) || 0, ph = sw * sx;
-    const kn = { x: X0 + sx * 0.12, y: 0.47 - 0.25 * lift - Math.max(0, ph) * 0.06, z: lerp(-0.30, -0.25, s) + ph * 0.14 };
-    const an = { x: kn.x, y: Math.min(kn.y + 0.45, 0.92), z: lerp(-0.25, -0.25, s) + ph * 0.2 };
+    const kn = { x: X0 + sx * 0.12 + shf * 0.5, y: 0.47 - 0.25 * lift - Math.max(0, ph) * 0.06, z: lerp(-0.30, -0.25, s) + ph * 0.14 };
+    const an = { x: X0 + sx * 0.12, y: Math.min(kn.y + 0.45, 0.92), z: lerp(-0.25, -0.25, s) + ph * 0.2 };
     return { kn, an, heel: addv(an, { x: 0, y: 0.04, z: 0.05 }), toe: addv(an, { x: 0, y: 0.06, z: -0.13 }) };
   };
   const lL = leg('L'), lR = leg('R');
@@ -769,6 +820,15 @@ function demoFrame(cfg, t, side) {
     const p = k >= 0 && k < n ? prof(u) : 0;
     const o = { ['lift' + side]: p }; if (k === 3) o.lean = (side === 'L' ? -12 : 12) * p;
     return buildPose(o);
+  }
+  if (cfg.kind === 'exercise' && cfg.id === 'shift') {
+    // [на поражённую?, доля веса, наклон корпуса °]: 3 чистых переноса, 1 с наклоном корпуса, 1 неполный
+    const lead = 1.6, D = 3.4, seq = [[1, 0.78], [0, 0.85], [1, 0.8], [0, 0.85], [1, 0.74, 13], [0, 0.85], [1, 0.82], [1, 0.66]];
+    const k = Math.floor((t - lead) / D), u = ((t - lead) % D) / D;
+    if (t > lead + seq.length * D + 0.8) return null;
+    const restSh = (side === 'L' ? -1 : 1) * 0.008; let sh = restSh, lean = 0;
+    if (k >= 0 && k < seq.length) { const [a, load, ln] = seq[k], sd = a ? side : otherSide(side), dir = sd === 'L' ? 1 : -1, p = prof(u); sh = lerp(restSh, dir * (load - 0.5) * 0.24, p); if (ln) lean = dir * ln * p; }
+    return buildPose({ s: 1, shift: sh, lean, armL: { a: 8 }, armR: { a: 8 } });
   }
   if ((cfg.kind === 'exercise' && cfg.id === 'sts') || (cfg.kind === 'test' && cfg.id === 'sts5')) {
     const test = cfg.kind === 'test'; const lead = test ? 1.6 : 1.2, D = test ? 2.7 : 3.4, n = 5;
@@ -1049,7 +1109,7 @@ function renderResult(r) {
   if (r.kind === 'exercise') {
     const ex = EX[r.exId];
     html += `<div class="row between"><h2>Итог подхода</h2>${r.demo ? '<span class="chip example">Демо, не сохраняется</span>' : (r.reps + r.partial > 0 ? '<span class="chip good">Сохранено в дозу</span>' : '<span class="chip">Повторов нет</span>')}</div>`;
-    html += `<dl class="kv"><dt>Засчитано</dt><dd>${reps(r.reps)} из ${ex.target}</dd><dt>Неполных попыток</dt><dd>${r.partial}</dd><dt>Время подхода</dt><dd>${sec(r.time)}</dd>${ex.kind === 'arm' ? `<dt>Лучший подъём</dt><dd>${Math.round(r.maxPeak)}°</dd>` : ''}</dl>`;
+    html += `<dl class="kv"><dt>Засчитано</dt><dd>${reps(r.reps)} из ${ex.target}</dd><dt>Неполных попыток</dt><dd>${r.partial}</dd><dt>Время подхода</dt><dd>${sec(r.time)}</dd>${ex.kind === 'arm' ? `<dt>Лучший подъём</dt><dd>${Math.round(r.maxPeak)}°</dd>` : ''}${r.shift ? `<dt>Вес на поражённой ноге в покое</dt><dd>${r.shift.rest == null ? '—' : Math.round(r.shift.rest * 100) + '%'}</dd><dt>Максимум на поражённую ногу, корпус ровно</dt><dd>${Math.round(r.shift.maxAff * 100)}%</dd><dt>Максимум на здоровую ногу, корпус ровно</dt><dd>${Math.round(r.shift.maxHealthy * 100)}%</dd><dt>Переносов на здоровую ногу</dt><dd>${r.shift.healthyReps}</dd><dt>Наклон корпуса, макс.</dt><dd>${Math.round(r.shift.leanMax)}°</dd>` : ''}</dl>`;
     if (r.attempts.length) html += `<div><p class="small muted" style="margin-bottom:6px">Попытки по порядку</p><div class="reps">${r.attempts.map((a, i) => `<span class="rep ${a.partial ? 'p' : a.flags.length ? 'f' : ''}" title="${esc(a.partial ? 'неполная' : a.flags.map(k => FLAG_NAMES[k]).join(', ') || 'без замечаний')}">${i + 1}</span>`).join('')}</div></div>`;
     html += `<div class="hint ${r.hint === 'good' ? 'good' : ''}">${esc(HINTS[r.hint])}</div>`;
     if (r.others.length) html += `<p class="small muted">Ещё замечено: ${esc(r.others.join(', '))}.</p>`;
@@ -1057,7 +1117,7 @@ function renderResult(r) {
     say(HINTS[r.hint]);
     if (!r.demo && r.reps + r.partial > 0) {
       const d = todayIso(); p.dose = p.dose || {}; p.dose[d] = p.dose[d] || {}; p.dose[d][r.exId] = (p.dose[d][r.exId] || 0) + r.reps;
-      p.sessions = p.sessions || []; p.sessions.unshift({ date: d, ex: r.exId, reps: r.reps, partial: r.partial, hint: r.hint }); p.sessions = p.sessions.slice(0, 60);
+      p.sessions = p.sessions || []; p.sessions.unshift(Object.assign({ date: d, ex: r.exId, reps: r.reps, partial: r.partial, hint: r.hint }, r.shift ? { load: Math.round(r.shift.maxAff * 100), rest: r.shift.rest == null ? null : Math.round(r.shift.rest * 100) } : {})); p.sessions = p.sessions.slice(0, 60);
       saveStore();
     }
     html += `<div class="row"><button class="btn primary" style="flex:1" type="button" id="res-again">Ещё подход</button><button class="btn secondary" style="flex:1" type="button" data-go="exercises">К списку</button></div>`;
@@ -1208,7 +1268,13 @@ function reportText() {
     if (g.balloon) lv.push(`«Шары» цель ${g.balloon.theta}°${g.balloon.bestAng ? `, лучший подъём ${g.balloon.bestAng}°` : ''}`);
     if (g.rocket) lv.push(`«Ракета» ${g.rocket.cells} вставаний на пуск`);
     if (g.boat) lv.push(`«Лодка» уровень ${g.boat.level || 1}`);
+    if (g.jug) lv.push(`«Кувшины» уровень ${g.jug.lvAff || 1} на поражённую ногу, ${g.jug.lvHealthy || 1} на здоровую`);
     lines.push(`Игры за 7 дней: ${gss.length} ${plural(gss.length, 'раунд', 'раунда', 'раундов')}, ${mvTxt(gss.reduce((a, s) => a + s.reps, 0))}${lv.length ? '. ' + lv.join('; ') : ''}`);
+  }
+  const wss = (p.sessions || []).filter(s => (s.ex === 'shift' || s.ex === 'g_jug') && s.date >= since && s.load != null);
+  if (wss.length) {
+    const rs = wss.map(s => s.rest).filter(v => v != null);
+    lines.push(`Перенос веса стоя за 7 дней: ${wss.length} ${plural(wss.length, 'подход', 'подхода', 'подходов')}, вес на поражённую ногу до ${Math.max(...wss.map(s => s.load))}% при ровном корпусе${rs.length ? `, в покое ${Math.round(median(rs))}%` : ''}`);
   }
   const kss = (p.sessions || []).filter(s => s.ex.startsWith('k_') && s.date >= since);
   if (kss.length) {
@@ -1272,14 +1338,16 @@ function newPatientDialog() {
 // Принцип: цель достигается только правильным движением. Компенсация (наклон корпуса,
 // подъём плеча, согнутый локоть, перекос при вставании) не даёт очков: «нож тупеет»,
 // кольцо шара не заполняется. Уровень подстраивается: 6 попыток подряд ≥80% — сложнее, ≤40% — проще.
-const GAME_IDS = ['fruit', 'balloon', 'rocket', 'boat'];
+const GAME_IDS = ['fruit', 'balloon', 'rocket', 'boat', 'jug'];
 const GAMES = {
   fruit: { name: 'Фрукты', goal: 'Дотягивание поражённой рукой в разные стороны', how: 'Сидя, телефон или планшет спереди на 1,5–2 м: в кадре голова, плечи и обе руки. Режьте фрукты поражённой рукой. Если наклонить корпус или поднять плечо к уху, нож становится тупым и фрукт не режется.', unit: ['фрукт', 'фрукта', 'фруктов'] },
   balloon: { name: 'Шары', goal: 'Высокий подъём прямой руки с удержанием', how: 'Сидя, камера спереди. Поднимите прямую руку к шару и держите, пока не заполнится кольцо. Шар лопнет, только если локоть прямой и корпус ровный. Каждый следующий шар чуть выше.', unit: ['шар', 'шара', 'шаров'] },
   rocket: { name: 'Ракета', goal: 'Вставание со стула', how: 'Устойчивый стул без колёс, камера спереди на 2–2,5 м: в кадре колени и стопы. Каждое полное вставание заправляет ракету. Вставание с перекосом на одну ногу заправляет наполовину.', safety: 'Только под присмотром: рядом стоит инструктор или родственник.', unit: ['вставание', 'вставания', 'вставаний'] },
   boat: { name: 'Лодка', goal: 'Контроль корпуса сидя: перенос веса вправо и влево', how: 'Сидя без опоры на спинку, стопы на полу, руки на коленях. Наклоняйте корпус в сторону, чтобы провести лодку через ворота.', safety: 'Рядом страхующий: наклоны в сторону поражения могут вывести из равновесия.', unit: ['проход', 'прохода', 'проходов'] }
 };
+GAMES.jug = { name: 'Кувшины', goal: 'Перенос веса стоя с ноги на ногу, корпус ровно', how: 'Стоя у опоры: спереди стол или спинка устойчивого стула, стопы на ширине таза. Камера спереди на 2–2,5 м, в кадре вы целиком, от головы до стоп. Вода в кувшине показывает, сколько веса на ноге этой стороны. Переносите вес на ногу, чтобы наполнить её кувшин до линии, и держите. Двигается таз, плечи остаются над ним: если наклонить корпус, вода расплещется и удержание не засчитается.', safety: 'Только под присмотром: страхующий стоит рядом со стороны поражения, спереди надёжная опора. При головокружении или слабости сразу сядьте.', unit: ['удержание', 'удержания', 'удержаний'] };
 const GICON = {
+  jug: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><path d="M15.5 6h9l-.5 3.5c5 2.5 8 7.5 8 13.5 0 7.5-5.5 12-12 12S8 30.5 8 23c0-6 3-11 8-13.5z" fill="#D99A62" stroke="#8A4B1E" stroke-width="1.4"/><path d="M8.6 23.5h22.8c-.4 6.5-5.4 10.5-11.4 10.5S9 30 8.6 23.5z" fill="#2F6BFF"/><path d="M8.8 22.5h22.4" stroke="#FFE38A" stroke-width="1.4" stroke-dasharray="2.5 2"/><path d="M26 10c5 .5 5.5 5 3 7.5" stroke="#8A4B1E" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
   fruit: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="23" r="12" fill="#F0443A"/><circle cx="15.5" cy="18.5" r="3.2" fill="#fff" opacity=".35"/><path d="M20 11c0-3 1-5 3-6" stroke="#7A4A1E" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="26" cy="9.5" rx="5" ry="2.3" transform="rotate(-25 26 9.5)" fill="#4BA34A"/></svg>',
   balloon: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><ellipse cx="20" cy="15" rx="10" ry="12" fill="#2F6BFF"/><ellipse cx="16" cy="10" rx="3" ry="4" fill="#fff" opacity=".35"/><path d="M18 27h4l-2 3z" fill="#2F6BFF"/><path d="M20 30c-3 3 3 5 0 9" stroke="#56655F" stroke-width="1.5" fill="none"/></svg>',
   rocket: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><path d="M20 4c6 5 8 13 6 22H14c-2-9 0-17 6-22z" fill="#E8EEF7" stroke="#2747C7" stroke-width="1.6"/><circle cx="20" cy="15" r="3.2" fill="#2747C7"/><path d="M14 22l-5 7h6zM26 22l5 7h-6z" fill="#F0443A"/><path d="M17 27l3 8 3-8z" fill="#FF9A1F"/></svg>',
@@ -1342,6 +1410,7 @@ const GE = { id: null, src: null, running: false, paused: false, raf: 0, tPrev: 
 const gcv = $('#gcanvas'), gx = gcv.getContext('2d');
 const gvideo = document.createElement('video'); gvideo.muted = true; gvideo.playsInline = true; gvideo.setAttribute('playsinline', '');
 window.__tura.GE = GE;
+window.__tura.dbg = { features: (...a) => features(...a), buildPose: (...a) => buildPose(...a), shiftFlags: (...a) => shiftFlags(...a), makeBase: (...a) => makeBase(...a) };
 function sayCue(key, text, gap = 6) { const now = performance.now(); if (now - (GE.lastCue[key] || -1e9) < gap * 1000) return; GE.lastCue[key] = now; say(text); }
 let bannerTimer = 0;
 function banner(text, sticky, secs = 1.6) {
@@ -1387,7 +1456,8 @@ function touchInput() {
   const A = GE.aspect, side = cur().side, dirSide = side === 'L' ? -1 : 1, pt = GE.ptr;
   const has = pt.x != null && (pt.down || pt.mouse);
   const tilt = has ? clamp((pt.x - A / 2) / (A * 0.4), -1.2, 1.2) * 12 : 0;
-  return { ok: true, touch: true, hand: has ? { x: pt.x, y: pt.y } : null, sh: { x: dirSide > 0 ? 0.3 : A - 0.3, y: 0.52 }, dirSide, armL: 0.38, elbow: 180, shAng: null, flags: [], tilt, latRel: -tilt, stand: has ? clamp((0.86 - pt.y) / 0.56, 0, 1.1) : 0, lm: null };
+  const st = { vis: 1, narrow: false, loadL: has ? clamp(0.5 - (pt.x - A / 2) / (A * 0.42), 0, 1) : 0.5 };
+  return { ok: true, touch: true, st, hand: has ? { x: pt.x, y: pt.y } : null, sh: { x: dirSide > 0 ? 0.3 : A - 0.3, y: 0.52 }, dirSide, armL: 0.38, elbow: 180, shAng: null, flags: [], tilt, latRel: -tilt, stand: has ? clamp((0.86 - pt.y) / 0.56, 0, 1.1) : 0, lm: null };
 }
 function readInput(dt) {
   if (GE.src === 'touch') return touchInput();
@@ -1859,7 +1929,169 @@ class BoatGame {
   }
 }
 
-function makeGame(id, p) { const st = gs(p, id); return id === 'fruit' ? new FruitGame(p, st) : id === 'balloon' ? new BalloonGame(p, st) : id === 'rocket' ? new RocketGame(p, st) : new BoatGame(p, st); }
+// ---------- Игра 5: Кувшины — перенос веса стоя, корпус ровно ----------
+// Вода в кувшине = нагрузка на ногу этой стороны (две ноги — 100%). Цель: наполнить кувшин до линии и удержать.
+// Если корпус наклоняется, вода расплёскивается и удержание не копится. Уровень свой для каждой ноги.
+const JUG_LV = [null,
+  { T: 0.62, H: 1.5, lean: 9 }, { T: 0.67, H: 1.8, lean: 8 }, { T: 0.72, H: 2.0, lean: 8 },
+  { T: 0.77, H: 2.3, lean: 7 }, { T: 0.82, H: 2.6, lean: 7 }, { T: 0.87, H: 3.0, lean: 6 }];
+const JUG_TIME = 9;
+class JugGame {
+  constructor(p, st) {
+    this.id = 'jug'; this.usesHand = false; this.skelFade = 0.65;
+    this.aff = p.side; const hl = otherSide(this.aff);
+    this.lv = { [this.aff]: clamp(st.lvAff || 1, 1, 6), [hl]: clamp(st.lvHealthy || 1, 1, 6) }; this.lv0 = { ...this.lv };
+    this.win = { L: [], R: [] }; this.side = hl; this.state = 'go'; this.tT = 0; this.hold = 0; this.backT = 0;
+    this.score = 0; this.hits = 0; this.misses = 0; this.leaned = 0; this.curLean = false; this.stepT = 0; this.stepHold = 0;
+    this.load = 0.5; this.leanShow = 0; this.fl = []; this.cue = ''; this.wave = 0; this.leftIs = 'L'; this.flash = { L: 0, R: 0 };
+    this.S = { maxClean: { L: 0, R: 0 }, leanMax: 0, holds: { L: 0, R: 0 }, restAff: null };
+  }
+  levelLabel() { return `Ур. ${this.lv[this.aff]}`; }
+  get Lv() { return JUG_LV[this.lv[this.side]]; }
+  warn() { return this.fl.map(k => k === 'trunk' ? 'lean' : k === 'stoop' ? 'forward' : k); }
+  blade() { return 'sharp'; }
+  calibOk(inp) { return inp.touch || (inp.f && inp.f.st.vis > 0.3 && inp.f.st.loadL != null && !inp.f.st.narrow); }
+  calibText(inp) { const st = inp.f && inp.f.st; return !st || st.vis <= 0.3 ? 'Не вижу стопы: отойдите дальше, чтобы в кадре были стопы' : st.narrow ? 'Поставьте стопы на ширине таза' : 'Встаньте ровно на обе ноги, руки вдоль тела'; }
+  onCalibrated(b) { if (b.st && b.st.loadL != null) this.S.restAff = loadOn({ loadL: b.st.loadL }, this.aff); }
+  setLevel(s, n) {
+    const o = this.lv[s]; this.lv[s] = clamp(n, 1, 6); if (this.lv[s] === o) return;
+    if (this.lv[s] > o) { banner(`Уровень ${this.lv[s]}: ${s === this.aff ? 'поражённая' : 'здоровая'} нога`, false, 1.5); sfx('level'); }
+    else banner('Цель стала ближе', false, 1.4);
+  }
+  outcome(s, v) { const w = this.win[s]; w.push(v); if (w.length >= 3) { const r = w.reduce((a, b) => a + b) / w.length; if (r > 0.99) this.setLevel(s, this.lv[s] + 1); else if (r < 0.34) this.setLevel(s, this.lv[s] - 1); this.win[s] = []; } }
+  update(dt, inp) {
+    this.wave += dt; for (const s of ['L', 'R']) this.flash[s] = Math.max(0, this.flash[s] - dt);
+    const st = inp.touch ? inp.st : inp.f && inp.f.st, seen = !!st && st.vis > 0.3 && st.loadL != null;
+    if (inp.touch) this.leftIs = 'L';
+    else if (inp.lm && seen) this.leftIs = dispPt(inp.lm, 27).x < dispPt(inp.lm, 28).x ? 'L' : 'R';
+    this.fl = !inp.touch && GE.base && seen ? shiftFlags(inp.f, GE.base, this.Lv.lean) : [];
+    const lean = inp.touch ? 0 : (inp.latRel || 0); this.leanShow = approach(this.leanShow, lean, dt, 0.15);
+    if (!inp.touch) this.S.leanMax = Math.max(this.S.leanMax, Math.abs(lean));
+    if (!seen) { this.cue = 'Не вижу стопы: отойдите дальше'; return; }
+    if (st.narrow) { this.cue = 'Стопы на ширине таза'; return; }
+    // стопы переставили и стоят ровно: запоминаем новое место стоп
+    if (this.fl.includes('step')) { this.stepT += dt; this.stepHold += dt; if (this.stepHold > 2.5 && Math.abs(st.loadL - 0.5) < 0.15) { rebaseFeet(GE.base, st); this.stepHold = 0; } } else this.stepHold = 0;
+    this.load = approach(this.load, st.loadL, dt, 0.08);
+    const ld = s => s === 'L' ? this.load : 1 - this.load, clean = !this.fl.length;
+    if (clean) for (const s of ['L', 'R']) this.S.maxClean[s] = Math.max(this.S.maxClean[s], ld(s));
+    const s = this.side, Lv = this.Lv, l = ld(s);
+    if (this.state === 'back') {
+      this.backT += dt; this.cue = 'Вес на обе ноги';
+      if ((l < 0.58 && this.backT > 0.6) || this.backT > 2.5) { this.side = otherSide(s); this.state = 'go'; this.tT = 0; this.hold = 0; this.curLean = false; }
+      return;
+    }
+    this.tT += dt;
+    const ok = l >= Lv.T && clean;
+    if (this.fl.includes('trunk') && l > 0.55) this.curLean = true;
+    this.hold = ok ? this.hold + dt : Math.max(0, this.hold - dt * 1.5);
+    if (this.hold >= Lv.H) { this.finish(true); return; }
+    if (this.tT > JUG_TIME + Lv.H) { this.finish(false); return; }
+    this.cue = this.fl.includes('trunk') ? 'Корпус ровно: плечи над тазом' : this.fl.includes('stoop') ? 'Стойте прямо' : this.fl.includes('step') ? 'Стопы на месте' : ok ? 'Держите…' : `Вес на ${s === 'L' ? 'левую' : 'правую'} ногу`;
+    if (this.fl.includes('trunk')) { sayCue('trunk', 'Корпус ровно'); if (Math.random() < dt * 25) this.spill(); }
+    else if (this.fl.includes('step')) sayCue('step', 'Стопы на месте');
+  }
+  finish(ok) {
+    const s = this.side;
+    if (this.curLean) this.leaned++;
+    if (ok) {
+      this.hits++; this.S.holds[s]++; const pts = 10 + this.lv[s] * 2; this.score += pts; this.flash[s] = 0.9;
+      const c = this.jugPos(s), h = this.jw() * 1.6; floatText(c.x, c.y - h - 0.12, '+' + pts, '#FFFFFF', 0.05);
+      burst(c.x, c.y - h * 0.7, ['#BFE9FF', '#FFFFFF', '#7FE7FF', '#FFE38A'], 16, 0.55, 0.011); sfx('gate'); tick(true);
+    } else this.misses++;
+    this.outcome(s, ok ? 1 : 0);
+    this.state = 'back'; this.backT = 0; this.hold = 0;
+  }
+  jw() { return clamp(GE.aspect * 0.2, 0.13, 0.2); }
+  jugPos(s) { const A = GE.aspect, w = this.jw(), m = w * 0.62 + 0.02; return { x: this.leftIs === s ? m : A - m, y: 0.86 }; }
+  spill() {
+    const ds = GE.mirror ? -1 : 1, dir = Math.sign(this.leanShow * ds) || 1, h = this.jw() * 1.6;
+    for (const s of ['L', 'R']) { const c = this.jugPos(s); addPart({ type: 'dot', x: c.x + dir * 0.02, y: c.y - h, vx: dir * rnd(0.08, 0.3), vy: rnd(-0.4, -0.15), g: 1.5, color: pickOne(['#7FE7FF', '#BFE9FF', '#5AA8FF']), size: rnd(0.005, 0.009), life: 0.7 }); }
+  }
+  bg(c, overlay) {
+    const W = gcv.width, H = gcv.height;
+    if (overlay) { c.fillStyle = 'rgba(40,24,10,.18)'; c.fillRect(0, 0, W, H); return; }
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1B2A3A'); g.addColorStop(0.75, '#3B2C22'); g.addColorStop(1, '#2A1E16'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(255,214,150,.06)'; c.fillRect(0, H * 0.9, W, H * 0.1);
+  }
+  drawJug(c, K, x, yb, w, h, fill, tilt, target, glow) {
+    const X = x * K, Yb = yb * K, W = w * K, Hh = h * K;
+    const body = () => {
+      c.beginPath(); c.moveTo(X - W * 0.18, Yb - Hh); c.lineTo(X + W * 0.18, Yb - Hh);
+      c.quadraticCurveTo(X + W * 0.16, Yb - Hh * 0.84, X + W * 0.28, Yb - Hh * 0.76);
+      c.bezierCurveTo(X + W * 0.56, Yb - Hh * 0.6, X + W * 0.56, Yb - Hh * 0.12, X + W * 0.28, Yb);
+      c.lineTo(X - W * 0.28, Yb);
+      c.bezierCurveTo(X - W * 0.56, Yb - Hh * 0.12, X - W * 0.56, Yb - Hh * 0.6, X - W * 0.28, Yb - Hh * 0.76);
+      c.quadraticCurveTo(X - W * 0.16, Yb - Hh * 0.84, X - W * 0.18, Yb - Hh); c.closePath();
+    };
+    c.save();
+    if (glow > 0) { c.shadowColor = `rgba(124,240,176,${Math.min(1, glow)})`; c.shadowBlur = W * 0.5; }
+    const cg = c.createLinearGradient(X - W * 0.5, 0, X + W * 0.5, 0); cg.addColorStop(0, '#9C5A2C'); cg.addColorStop(0.45, '#D99A62'); cg.addColorStop(1, '#8A4B1E');
+    c.fillStyle = cg; body(); c.fill(); c.restore();
+    // ручка
+    c.strokeStyle = '#8A4B1E'; c.lineWidth = W * 0.07; c.lineCap = 'round'; c.beginPath(); c.moveTo(X + W * 0.2, Yb - Hh * 0.9); c.quadraticCurveTo(X + W * 0.62, Yb - Hh * 0.88, X + W * 0.42, Yb - Hh * 0.55); c.stroke();
+    // вода: уровень = нагрузка на ногу, поверхность наклоняется вместе с корпусом
+    c.save(); body(); c.clip();
+    const lv = Yb - Hh * 0.92 * clamp(fill, 0, 1), dx = Math.tan(tilt) * W * 0.5, wv = Math.sin(this.wave * 4 + x * 9) * Hh * 0.012;
+    const wg = c.createLinearGradient(0, lv, 0, Yb); wg.addColorStop(0, 'rgba(127,231,255,.95)'); wg.addColorStop(1, 'rgba(47,107,255,.95)');
+    c.fillStyle = wg; c.beginPath(); c.moveTo(X - W * 0.6, lv + dx + wv); c.lineTo(X + W * 0.6, lv - dx - wv); c.lineTo(X + W * 0.6, Yb + 2); c.lineTo(X - W * 0.6, Yb + 2); c.closePath(); c.fill();
+    c.restore();
+    c.strokeStyle = 'rgba(60,30,10,.9)'; c.lineWidth = 0.005 * K; body(); c.stroke();
+    if (target != null) {
+      const ty = Yb - Hh * 0.92 * target;
+      c.strokeStyle = '#FFE38A'; c.lineWidth = 0.006 * K; c.setLineDash([0.012 * K, 0.008 * K]); c.beginPath(); c.moveTo(X - W * 0.62, ty); c.lineTo(X + W * 0.62, ty); c.stroke(); c.setLineDash([]);
+      c.fillStyle = '#FFE38A'; c.font = `700 ${Math.round(0.024 * K)}px "Golos Text", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText(`цель ${Math.round(target * 100)}%`, X, ty - 0.006 * K);
+    }
+  }
+  draw(c, K, inp) {
+    const w = this.jw(), h = w * 1.6, ds = GE.mirror ? -1 : 1, tilt = rad(clamp(this.leanShow * ds * 1.4, -32, 32));
+    // подсветка стопы, на которую переносим вес
+    if (inp && inp.lm && this.state === 'go') {
+      const i = this.side === 'L' ? 27 : 28, a = dispPt(inp.lm, i), toe = dispPt(inp.lm, i + 4), x = (a.x + toe.x) / 2, y = Math.max(a.y, toe.y) + 0.01;
+      c.fillStyle = 'rgba(255,227,138,.28)'; c.strokeStyle = 'rgba(255,227,138,.9)'; c.lineWidth = 0.005 * K;
+      c.beginPath(); c.ellipse(x * K, y * K, 0.06 * K, 0.022 * K, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    }
+    for (const s of ['L', 'R']) {
+      const p = this.jugPos(s), load = s === 'L' ? this.load : 1 - this.load, isT = this.state === 'go' && s === this.side, T = JUG_LV[this.lv[s]].T;
+      this.drawJug(c, K, p.x, p.y, w, h, load, tilt, isT ? T : null, this.flash[s] + (isT && load >= T && !this.fl.length ? 0.6 : 0));
+      if (isT) {
+        const cy = p.y - h - 0.06, r = 0.035, u = clamp(this.hold / this.Lv.H, 0, 1);
+        c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 0.009 * K; c.beginPath(); c.arc(p.x * K, cy * K, r * K, 0, Math.PI * 2); c.stroke();
+        if (u > 0) { c.strokeStyle = '#7CF0B0'; c.beginPath(); c.arc(p.x * K, cy * K, r * K, -Math.PI / 2, -Math.PI / 2 + u * Math.PI * 2); c.stroke(); }
+      }
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#FFFFFF'; c.font = `700 ${Math.round(0.042 * K)}px Unbounded, "Golos Text", sans-serif`; c.fillText(`${Math.round(load * 100)}%`, p.x * K, (p.y + 0.045) * K);
+      c.fillStyle = s === this.aff ? '#A9B8FF' : 'rgba(255,255,255,.75)'; c.font = `600 ${Math.round(0.024 * K)}px "Golos Text", sans-serif`;
+      c.fillText(`${s === 'L' ? 'левая' : 'правая'}${s === this.aff ? ', поражённая' : ''}`, p.x * K, (p.y + 0.09) * K);
+    }
+  }
+  demoObjects() { this.side = this.aff; this.load = this.aff === 'L' ? 0.66 : 0.34; this.hold = 0.8; this.leftIs = 'L'; }
+  autoIdle() { return { s: 1, shift: (this.aff === 'L' ? -1 : 1) * 0.008, armL: { a: 8 }, armR: { a: 8 } }; }
+  autopilot(dt) {
+    const A = this.ap || (this.ap = { sh: 0, lean: 0 });
+    let want = (this.aff === 'L' ? -1 : 1) * 0.008, lean = 0;
+    if (this.state === 'go') {
+      const s = this.side, dir = s === 'L' ? 1 : -1, cap = s === this.aff ? 0.8 : 0.92, load = Math.min(this.Lv.T + 0.05, cap);
+      want = dir * (load - 0.5) * 0.24;
+      if (s === this.aff && this.hits % 4 === 1 && this.tT < 2.5) { want *= 0.75; lean = dir * 12; }
+    }
+    A.sh = approach(A.sh, want, dt, 0.5); A.lean = approach(A.lean, lean, dt, 0.35);
+    return { s: 1, shift: A.sh, lean: A.lean, armL: { a: 8 }, armR: { a: 8 } };
+  }
+  result() {
+    const aff = this.aff, hl = otherSide(aff), S = this.S, att = this.hits + this.misses, acc = att ? this.hits / att : 0, touch = GE.src === 'touch';
+    const leanShare = att ? this.leaned / att : 0, pct = v => v == null ? '—' : Math.round(v * 100) + '%';
+    const extra = [['Без удержания', String(this.misses)]];
+    if (!touch) extra.push(['Вес на поражённой ноге в покое', pct(S.restAff)], ['Максимум на поражённую ногу, корпус ровно', pct(S.maxClean[aff])], ['Максимум на здоровую ногу, корпус ровно', pct(S.maxClean[hl])], ['Наклон корпуса, макс.', Math.round(S.leanMax) + '°'], ['Целей с наклоном корпуса', `${this.leaned} из ${att}`]);
+    extra.push(['Удержаний: поражённая · здоровая', `${S.holds[aff]} · ${S.holds[hl]}`], ['Уровень: поражённая · здоровая', `${this.lv0[aff]} → ${this.lv[aff]} · ${this.lv0[hl]} → ${this.lv[hl]}`]);
+    const hint = touch ? (acc < 0.5 && att >= 4 ? 'easy' : 'good')
+      : leanShare > 0.3 ? 'trunk' : this.stepT > 3 ? 'step' : S.maxClean[aff] < S.maxClean[hl] - 0.08 ? 'weightaff' : acc < 0.5 && att >= 4 ? 'easy' : 'good';
+    const save = { lvAff: this.lv[aff], lvHealthy: this.lv[hl] };
+    if (!touch) Object.assign(save, { loadAff: Math.round(S.maxClean[aff] * 100), restAff: S.restAff == null ? null : Math.round(S.restAff * 100) });
+    return { id: 'jug', score: this.score, reps: this.hits, misses: this.misses, hint, stars: starsFor(this.hits, acc, leanShare), extra, save };
+  }
+}
+
+function makeGame(id, p) { const st = gs(p, id); return id === 'fruit' ? new FruitGame(p, st) : id === 'balloon' ? new BalloonGame(p, st) : id === 'rocket' ? new RocketGame(p, st) : id === 'jug' ? new JugGame(p, st) : new BoatGame(p, st); }
 
 // ---------- Экран игр ----------
 function renderGames() {
@@ -1867,7 +2099,7 @@ function renderGames() {
   $('#games-sub').textContent = `Сторона поражения: ${sideName(p.side)}. Каждое засчитанное движение идёт в дозу дня.`;
   $('#games-list').innerHTML = GAME_IDS.map(id => {
     const g = GAMES[id], st = gs(p, id);
-    const lvl = id === 'balloon' ? (st.theta ? `цель ${st.theta}°` : 'цель по эталону') : id === 'rocket' ? `${st.cells || 5} ${plural(st.cells || 5, 'вставание', 'вставания', 'вставаний')} на ракету` : `уровень ${st.level || 1}`;
+    const lvl = id === 'balloon' ? (st.theta ? `цель ${st.theta}°` : 'цель по эталону') : id === 'rocket' ? `${st.cells || 5} ${plural(st.cells || 5, 'вставание', 'вставания', 'вставаний')} на ракету` : id === 'jug' ? `уровень ${st.lvAff || 1}${st.loadAff ? ` · до ${st.loadAff}% на поражённую` : ''}` : `уровень ${st.level || 1}`;
     const stars = st.stars ? `<span class="chip good" aria-label="${st.stars} из 3 звёзд">${'★'.repeat(st.stars)}${'☆'.repeat(3 - st.stars)}</span>` : '';
     return `<div class="item game-item"><div class="gicon">${GICON[id]}</div><div class="gtext"><div class="t">${esc(g.name)}</div><div class="d">${esc(g.goal)}</div></div><div class="meta"><span class="chip">${st.best ? 'рекорд ' + st.best : 'ещё не играли'}</span><span class="chip accent">${esc(lvl)}</span>${stars}</div><button class="btn primary" type="button" data-game="${id}">Играть</button></div>`;
   }).join('');
@@ -1905,7 +2137,7 @@ async function startGame(src) {
     GE.mirror = true; setupCanvas((gvideo.videoWidth || 480) / (gvideo.videoHeight || 640));
   } else setupCanvas(0.75);
   GE.game = makeGame(GE.id, p); GE.running = true; GE.tPrev = performance.now();
-  if (src === 'touch') banner(GE.id === 'rocket' ? 'Тяните палец вверх (встать) и вниз (сесть)' : GE.id === 'boat' ? 'Ведите пальцем влево и вправо' : 'Ведите пальцем по экрану', false, 2.2);
+  if (src === 'touch') banner(GE.id === 'rocket' ? 'Тяните палец вверх (встать) и вниз (сесть)' : GE.id === 'jug' ? 'Ведите пальцем к кувшину: так переносится вес' : GE.id === 'boat' ? 'Ведите пальцем влево и вправо' : 'Ведите пальцем по экрану', false, 2.2);
   else hideBanner();
   gloop();
 }
@@ -1915,18 +2147,19 @@ function stopGame() {
   try { gvideo.pause(); gvideo.srcObject = null; } catch (e) { }
   hideBanner(); $('#g-cue').innerHTML = '';
 }
-function missingText() { return GE.id === 'rocket' ? 'Не вижу вас целиком: в кадре должны быть плечи, колени и стопы' : 'Не вижу вас: в кадре должны быть голова, плечи и руки'; }
+function missingText() { return GE.id === 'jug' ? 'Не вижу вас целиком: в кадре должны быть плечи, таз и стопы' : GE.id === 'rocket' ? 'Не вижу вас целиком: в кадре должны быть плечи, колени и стопы' : 'Не вижу вас: в кадре должны быть голова, плечи и руки'; }
 function gloop() {
   if (!GE.running) return;
   GE.raf = requestAnimationFrame(gloop);
   const now = performance.now(), dt = Math.min(0.05, (now - GE.tPrev) / 1000) * GE.speed; GE.tPrev = now; GE.clock += dt;
   const inp = readInput(dt); GE.inp = inp;
   if (GE.phase === 'calib') {
-    if (inp.ok) {
+    const gm = GE.game, cok = inp.ok && (!gm.calibOk || gm.calibOk(inp));
+    if (cok) {
       GE.phaseT += dt; GE.baseBuf.push({ f: inp.f, tilt: inp.tiltAbs });
-      banner(GE.id === 'rocket' ? 'Сядьте ровно, стопы на полу' : GE.id === 'boat' ? 'Сядьте прямо, руки на коленях' : 'Сядьте прямо, руки опущены', true);
-      if (GE.phaseT > 1.5 && GE.baseBuf.length >= 10) { GE.base = makeBase(GE.baseBuf.map(b => b.f)); GE.base.tilt = median(GE.baseBuf.map(b => b.tilt)); GE.phase = 'count'; GE.phaseT = 0; }
-    } else banner(missingText(), true);
+      banner(gm.calibText ? gm.calibText(inp) : GE.id === 'rocket' ? 'Сядьте ровно, стопы на полу' : GE.id === 'boat' ? 'Сядьте прямо, руки на коленях' : 'Сядьте прямо, руки опущены', true);
+      if (GE.phaseT > 1.5 && GE.baseBuf.length >= 10) { GE.base = makeBase(GE.baseBuf.map(b => b.f)); GE.base.tilt = median(GE.baseBuf.map(b => b.tilt)); if (gm.onCalibrated) gm.onCalibrated(GE.base); GE.phase = 'count'; GE.phaseT = 0; }
+    } else banner(inp.ok && gm.calibText ? gm.calibText(inp) : missingText(), true);
   } else if (GE.phase === 'count') {
     GE.phaseT += dt; const n = 3 - Math.floor(GE.phaseT); banner(n > 0 ? String(n) : 'Старт!', true);
     if (GE.phaseT >= 3) { GE.phase = 'play'; banner('Старт!', false, 0.8); say('Старт'); }
@@ -1955,7 +2188,7 @@ function gHud() {
   setText($('#g-score'), `Очки ${gm.score}`); setText($('#g-level'), gm.levelLabel());
   const rem = Math.max(0, GE.dur - GE.time); setText($('#g-time'), `${Math.floor(rem / 60)}:${pad(Math.floor(rem % 60))}`);
   const cue = GE.running && GE.phase === 'play' ? gm.cue : '';
-  const el = $('#g-cue'), html = cue ? `<span class="pill ${/наклон (влево|вправо)/.test(cue) ? '' : 'warn'}">${esc(cue)}</span>` : '';
+  const el = $('#g-cue'), html = cue ? `<span class="pill ${/наклон (влево|вправо)|^Вес на|^Держите/.test(cue) ? '' : 'warn'}">${esc(cue)}</span>` : '';
   if (el.innerHTML !== html) el.innerHTML = html;
 }
 function endGame() {
@@ -1976,7 +2209,7 @@ function renderGameResult(r) {
     p.games = p.games || {}; const s = p.games[r.id] = Object.assign({ best: 0, plays: 0 }, p.games[r.id]);
     s.plays++; s.best = Math.max(s.best, r.score); s.stars = Math.max(s.stars || 0, r.stars); Object.assign(s, r.save); if (r.bestAng) s.bestAng = Math.max(s.bestAng || 0, r.bestAng);
     const d = todayIso(); p.dose = p.dose || {}; p.dose[d] = p.dose[d] || {}; const key = 'g_' + r.id; p.dose[d][key] = (p.dose[d][key] || 0) + r.reps;
-    p.sessions = p.sessions || []; p.sessions.unshift({ date: d, ex: key, reps: r.reps, partial: r.misses, hint: r.hint, score: r.score }); p.sessions = p.sessions.slice(0, 60);
+    p.sessions = p.sessions || []; p.sessions.unshift(Object.assign({ date: d, ex: key, reps: r.reps, partial: r.misses, hint: r.hint, score: r.score }, r.save && r.save.loadAff != null ? { load: r.save.loadAff, rest: r.save.restAff } : {})); p.sessions = p.sessions.slice(0, 60);
     saveStore();
   }
   say(r.hint === 'good' ? 'Отличная игра' : HINTS[r.hint]);
