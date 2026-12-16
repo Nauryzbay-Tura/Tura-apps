@@ -305,7 +305,7 @@ input[type="text"],input[type="number"],input[type="date"],select{border:1px sol
 
 <!-- Игра -->
 <section id="v-game" class="view" aria-labelledby="h-game">
-  <button class="btn ghost back" type="button" data-go="games">‹ Игры</button>
+  <button class="btn ghost back" type="button" data-go="games" id="g-back">‹ Игры</button>
   <div class="head"><h1 id="h-game"></h1><p class="small" id="game-goal" style="font-weight:600"></p><p class="muted small" id="game-how"></p></div>
   <p class="safety" id="game-safety" hidden></p>
   <div class="stack" id="game-intro">
@@ -418,6 +418,7 @@ const EX = {
   elbow: { name: 'Сгибание локтя', kind: 'elbow', target: 12, unit: '°', how: 'Сидя, рука вдоль тела. Сгибайте локоть, поднося кисть к плечу; плечо остаётся на месте.' },
   sts: { name: 'Вставание со стула', kind: 'sts', target: 8, unit: '', how: 'Стул без колёс, камера спереди или под 45°, в кадре видны колени и стопы. Встаньте полностью и сядьте.' },
   knee: { name: 'Подъём колена сидя', kind: 'knee', target: 10, unit: '', how: 'Сидя на стуле, камера спереди, видны колени и стопы. Поднимайте колено и ставьте стопу обратно.' },
+  vert: { name: 'Вертикаль (латеропульсия)', kind: 'vert', engine: 'game', target: 6, unit: '' },
   shift: { name: 'Перенос веса стоя', kind: 'shift', target: 10, unit: '', how: 'Стоя у опоры: спереди стол или спинка устойчивого стула, стопы на ширине таза, рядом страхующий. Камера спереди на 2–2,5 м, в кадре вы целиком, от головы до стоп. Переносите вес на поражённую ногу и возвращайтесь, затем на здоровую. Двигается таз, плечи остаются над ним: перенос с наклоном корпуса не засчитывается.' }
 };
 const TESTS = {
@@ -439,6 +440,8 @@ const HINTS = {
   step: 'Стопы стоят на месте: не переставляйте и не отрывайте их от пола.',
   weightaff: 'Переносите вес смелее на поражённую ногу: туда пока меньше. Страхующий рядом.',
   shiftpart: 'Переносите вес дальше, до отметки цели: таз над поражённой стопой.',
+  vertfeel: 'Ощущение «ровно» пока смещено, это ожидаемо. Сверяйтесь с линией на экране и с вертикальными предметами в комнате: дверью, шкафом, углом стены.',
+  verthold: 'Двигайтесь к линии медленно. Страхующий рядом, но не выпрямляет силой: пациент выравнивается сам, глядя на линию.',
   good: 'Хорошая техника. Продолжайте в том же темпе.'
 };
 const FLAG_NAMES = { trunk: 'наклон корпуса в сторону', stoop: 'наклон вперёд стоя', step: 'стопы сдвигались', weightaff: 'мало веса на поражённую ногу', shiftpart: 'неполный перенос веса', lean: 'наклон в сторону', forward: 'наклон вперёд', hike: 'подъём плеча', elbow: 'согнутый локоть', partial: 'неполная амплитуда', shoulder: 'движение плеча', back: 'отклонение назад' };
@@ -1213,7 +1216,7 @@ function renderExercises() {
     return `<div class="item"><div class="t">${esc(e.name)}</div><div class="act"><button class="btn primary" type="button" data-ex="${id}">Начать</button></div>
       <div class="d">3 подхода по ${e.target} · сегодня ${n} из ${e.target * 3}</div><div class="progress" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
   }).join('');
-  $$('#ex-list [data-ex]').forEach(b => b.addEventListener('click', () => openSession('exercise', b.dataset.ex)));
+  $$('#ex-list [data-ex]').forEach(b => b.addEventListener('click', () => EX[b.dataset.ex].engine === 'game' ? openGame(b.dataset.ex) : openSession('exercise', b.dataset.ex)));
 }
 const HAND_NAMES = { k_apples: 'Кисть: «Яблоки»', k_berries: 'Кисть: «Ягоды»', k_piano: 'Кисть: «Пианино»', k_car: 'Кисть: «Машинка»', k_sprout: 'Кисть: «Росток»', k_squeeze: 'Кисть: «Сок»', k_wrist: 'Кисть: «Шлагбаум»', k_wipe: 'Кисть: «Чистый стол»' };
 const MODE_RU = { assist: 'с помощью', mirror: 'зеркало' };
@@ -1270,6 +1273,11 @@ function reportText() {
     if (g.boat) lv.push(`«Лодка» уровень ${g.boat.level || 1}`);
     if (g.jug) lv.push(`«Кувшины» уровень ${g.jug.lvAff || 1} на поражённую ногу, ${g.jug.lvHealthy || 1} на здоровую`);
     lines.push(`Игры за 7 дней: ${gss.length} ${plural(gss.length, 'раунд', 'раунда', 'раундов')}, ${mvTxt(gss.reduce((a, s) => a + s.reps, 0))}${lv.length ? '. ' + lv.join('; ') : ''}`);
+  }
+  const vss = (p.sessions || []).filter(s => s.ex === 'vert' && s.date >= since && s.feel != null).reverse();
+  if (vss.length) {
+    const sum = k => vss.reduce((a, s) => a + (s[k] || 0), 0);
+    lines.push(`Вертикаль (латеропульсия) за 7 дней: ${vss.length} ${plural(vss.length, 'подход', 'подхода', 'подходов')}, ошибка «ровно по ощущению» ${vss.length > 1 ? `${String(vss[0].feel).replace('.', ',')}° → ${String(vss[vss.length - 1].feel).replace('.', ',')}°` : `${String(vss[0].feel).replace('.', ',')}°`}, сами нашли вертикаль в ${sum('self')} из ${sum('trials')} попыток`);
   }
   const wss = (p.sessions || []).filter(s => (s.ex === 'shift' || s.ex === 'g_jug') && s.date >= since && s.load != null);
   if (wss.length) {
@@ -1345,8 +1353,10 @@ const GAMES = {
   rocket: { name: 'Ракета', goal: 'Вставание со стула', how: 'Устойчивый стул без колёс, камера спереди на 2–2,5 м: в кадре колени и стопы. Каждое полное вставание заправляет ракету. Вставание с перекосом на одну ногу заправляет наполовину.', safety: 'Только под присмотром: рядом стоит инструктор или родственник.', unit: ['вставание', 'вставания', 'вставаний'] },
   boat: { name: 'Лодка', goal: 'Контроль корпуса сидя: перенос веса вправо и влево', how: 'Сидя без опоры на спинку, стопы на полу, руки на коленях. Наклоняйте корпус в сторону, чтобы провести лодку через ворота.', safety: 'Рядом страхующий: наклоны в сторону поражения могут вывести из равновесия.', unit: ['проход', 'прохода', 'проходов'] }
 };
+GAMES.vert = { exercise: true, doseKey: 'vert', noDur: true, name: 'Вертикаль', goal: 'Латеропульсия: узнать настоящую вертикаль своего тела и удержать её', how: 'Сидя на краю кровати или на стуле без подлокотников, стопы на полу, здоровая рука на колене. Телефон вертикально на уровне груди, в 1,5–2 м, пациент в центре кадра. В каждой из 6 попыток два шага. Сначала экран пустой: сядьте ровно так, как чувствуете, можно закрыть глаза. Потом появятся линия отвеса и ось вашего тела: выпрямитесь по линии сами и удержите. Цель — чтобы «ровно по ощущению» совпало с настоящей вертикалью.', safety: 'Только со страхующим: он рядом со стороны поражения. Не выпрямляйте пациента силой — при латеропульсии это усиливает отталкивание; пациент выравнивается сам, глядя на линию. Здоровой рукой не отталкиваться.', unit: ['удержание', 'удержания', 'удержаний'] };
 GAMES.jug = { name: 'Кувшины', goal: 'Перенос веса стоя с ноги на ногу, корпус ровно', how: 'Стоя у опоры: спереди стол или спинка устойчивого стула, стопы на ширине таза. Камера спереди на 2–2,5 м, в кадре вы целиком, от головы до стоп. Вода в кувшине показывает, сколько веса на ноге этой стороны. Переносите вес на ногу, чтобы наполнить её кувшин до линии, и держите. Двигается таз, плечи остаются над ним: если наклонить корпус, вода расплещется и удержание не засчитается.', safety: 'Только под присмотром: страхующий стоит рядом со стороны поражения, спереди надёжная опора. При головокружении или слабости сразу сядьте.', unit: ['удержание', 'удержания', 'удержаний'] };
 const GICON = {
+  vert: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><path d="M20 4v26" stroke="#1B7650" stroke-width="2.2" stroke-dasharray="3 2.5"/><path d="M16.5 30h7L20 36z" fill="#1B7650"/><path d="M20 30L26 9" stroke="#2747C7" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="6.5" r="3" fill="none" stroke="#2747C7" stroke-width="2"/><path d="M14 30h12" stroke="#2747C7" stroke-width="3" stroke-linecap="round"/></svg>',
   jug: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><path d="M15.5 6h9l-.5 3.5c5 2.5 8 7.5 8 13.5 0 7.5-5.5 12-12 12S8 30.5 8 23c0-6 3-11 8-13.5z" fill="#D99A62" stroke="#8A4B1E" stroke-width="1.4"/><path d="M8.6 23.5h22.8c-.4 6.5-5.4 10.5-11.4 10.5S9 30 8.6 23.5z" fill="#2F6BFF"/><path d="M8.8 22.5h22.4" stroke="#FFE38A" stroke-width="1.4" stroke-dasharray="2.5 2"/><path d="M26 10c5 .5 5.5 5 3 7.5" stroke="#8A4B1E" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
   fruit: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="23" r="12" fill="#F0443A"/><circle cx="15.5" cy="18.5" r="3.2" fill="#fff" opacity=".35"/><path d="M20 11c0-3 1-5 3-6" stroke="#7A4A1E" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="26" cy="9.5" rx="5" ry="2.3" transform="rotate(-25 26 9.5)" fill="#4BA34A"/></svg>',
   balloon: '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><ellipse cx="20" cy="15" rx="10" ry="12" fill="#2F6BFF"/><ellipse cx="16" cy="10" rx="3" ry="4" fill="#fff" opacity=".35"/><path d="M18 27h4l-2 3z" fill="#2F6BFF"/><path d="M20 30c-3 3 3 5 0 9" stroke="#56655F" stroke-width="1.5" fill="none"/></svg>',
@@ -2091,7 +2101,177 @@ class JugGame {
   }
 }
 
-function makeGame(id, p) { const st = gs(p, id); return id === 'fruit' ? new FruitGame(p, st) : id === 'balloon' ? new BalloonGame(p, st) : id === 'rocket' ? new RocketGame(p, st) : id === 'jug' ? new JugGame(p, st) : new BoatGame(p, st); }
+// ---------- Вертикаль: латеропульсия (пушер-синдром) ----------
+// Ощущение вертикали тела нарушено, а зрительная вертикаль обычно сохранна. Каждая попытка — два шага:
+// 1) «по ощущению»: экран пустой, пациент садится ровно так, как чувствует; 2) «проверка»: на экране линия отвеса и ось тела,
+// пациент сам выравнивается по линии и удерживает. Мера прогресса — угол «ровно по ощущению» относительно настоящей вертикали.
+// Угол корпуса берётся относительно вертикали кадра, поэтому телефон должен стоять ровно: это проверяет датчик наклона.
+const TILT = { on: false, ok: false, roll: null, flat: false };
+function tiltStart() {
+  if (TILT.on) return; TILT.on = true;
+  const add = () => window.addEventListener('devicemotion', e => {
+    const g = e.accelerationIncludingGravity; if (!g || g.x == null || g.y == null) return;
+    const a = rad((screen.orientation && screen.orientation.angle) || window.orientation || 0);
+    const gx = g.x * Math.cos(a) + g.y * Math.sin(a), gy = -g.x * Math.sin(a) + g.y * Math.cos(a);
+    if (Math.hypot(gx, gy) < 4) { TILT.flat = true; return; } TILT.flat = false;
+    let r = deg(Math.atan2(gx, gy)); r = ((r + 90) % 180 + 180) % 180 - 90;   // знак оси на iOS и Android разный: берём наклон по модулю 180°
+    TILT.roll = TILT.roll == null ? r : TILT.roll + 0.2 * (r - TILT.roll); TILT.ok = true;
+  });
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().then(s => { if (s === 'granted') add(); }).catch(() => { });
+    else add();
+  } catch (e) { }
+}
+const tiltBad = () => TILT.ok && (TILT.flat || Math.abs(TILT.roll) > 3);
+const tiltText = () => TILT.flat ? 'Поставьте телефон вертикально, а не лёжа' : `Выровняйте телефон: наклон ${Math.abs(TILT.roll).toFixed(1).replace('.', ',')}°, нужно меньше 3°`;
+const VERT_LV = [null, { tol: 5, H: 3 }, { tol: 4, H: 4 }, { tol: 3.5, H: 5 }, { tol: 3, H: 6, task: 'head' }, { tol: 3, H: 8, task: 'head' }, { tol: 2.5, H: 10, task: 'arm' }];
+const VERT_TRIALS = 6, VERT_SELF = 3, VERT_SEE_MAX = 25;
+const vertDir = a => Math.abs(a) < 1 ? 'ровно' : `${Math.round(Math.abs(a))}° ${a > 0 ? 'в сторону поражения' : 'в здоровую сторону'}`;
+class VertGame {
+  constructor(p, st) {
+    this.id = 'vert'; this.usesHand = false; this.skelFade = 0.9; this.aff = p.side; this.sg = p.side === 'L' ? 1 : -1;
+    this.level = clamp(st.level || 1, 1, 6); this.level0 = this.level; this.win = [];
+    this.trial = 0; this.state = 'feel'; this.t = 0; this.hold = 0; this.ang = 0; this.prevAng = null; this.stillT = 0; this.buf = [];
+    this.score = 0; this.hits = 0; this.misses = 0; this.feels = []; this.selfFound = 0; this.inVert = 0; this.cue = ''; this.done = false; this.timeLimit = 420; this.said = '';
+    this.felt = null; this.touchAng = 10;
+  }
+  get Lv() { return VERT_LV[this.level]; }
+  levelLabel() { return `Ур. ${this.level} · ±${String(this.Lv.tol).replace('.', ',')}°`; }
+  timeLabel() { return `${Math.min(this.trial + 1, VERT_TRIALS)} / ${VERT_TRIALS}`; }
+  warn() { return this.state === 'see' && Math.abs(this.ang) > this.Lv.tol * 2 ? ['lean'] : []; }
+  blade() { return 'sharp'; }
+  hideVideo() { return this.state !== 'see'; }
+  calibOk(inp) { return inp.touch || (inp.ok && !tiltBad()); }
+  calibText(inp) { return tiltBad() ? tiltText() : 'Сядьте на край кровати или стул без подлокотников, стопы на полу, здоровая рука на колене'; }
+  sayOnce(k, txt) { if (this.said !== k) { this.said = k; say(txt); } }
+  // угол корпуса от настоящей вертикали: + в сторону поражения
+  angleOf(inp) {
+    if (inp.touch) { if (inp.hand) this.touchAng = -clamp((inp.hand.x - GE.aspect / 2) / (GE.aspect * 0.4), -1.2, 1.2) * 18 * this.sg; return this.touchAng; }
+    return inp.f ? inp.f.lat * this.sg : this.ang;
+  }
+  setLevel(n) { const o = this.level; this.level = clamp(n, 1, 6); if (this.level > o) { banner(`Уровень ${this.level}: точнее и дольше`, false, 1.5); sfx('level'); } else if (this.level < o) banner('Цель стала шире', false, 1.4); }
+  outcome(v) { this.win.push(v); if (this.win.length >= 3) { const r = this.win.reduce((a, b) => a + b) / this.win.length; if (r > 0.99) this.setLevel(this.level + 1); else if (r < 0.34) this.setLevel(this.level - 1); this.win = []; } }
+  update(dt, inp) {
+    this.t += dt;
+    const a = this.angleOf(inp); this.ang = approach(this.ang, a, dt, 0.12);
+    const v = this.prevAng == null ? 0 : Math.abs(this.ang - this.prevAng) / Math.max(dt, 1e-3); this.prevAng = this.ang;
+    if (!inp.touch && tiltBad()) { this.cue = tiltText(); return; }
+    if (this.state === 'rest') {
+      this.cue = ''; this.sayOnce('rest' + this.trial, 'Отдых. Расслабьтесь.');
+      if (this.t > 4) { this.state = 'feel'; this.t = 0; this.stillT = 0; this.buf = []; }
+      return;
+    }
+    if (this.state === 'feel') {
+      this.cue = ''; this.sayOnce('feel' + this.trial, 'Сядьте ровно, так, как чувствуете. Можно закрыть глаза.');
+      this.stillT = v < 3 ? this.stillT + dt : 0; this.buf.push(this.ang); if (this.buf.length > 30) this.buf.shift();
+      if ((this.t > 3.5 && this.stillT > 2) || this.t > 10) {
+        this.felt = median(this.buf); this.feels.push(this.felt);
+        const self = Math.abs(this.felt) <= VERT_SELF;
+        if (self) { this.selfFound++; this.score += 15; floatText(GE.aspect / 2, 0.3, 'Сами нашли вертикаль! +15', '#7CF0B0', 0.042); sfx('gate'); }
+        this.state = 'see'; this.t = 0; this.hold = 0;
+        say(self ? 'Откройте глаза. Вы сами нашли вертикаль.' : 'Откройте глаза и посмотрите на линию.');
+      }
+      return;
+    }
+    // проверка по линии
+    const Lv = this.Lv, inTol = Math.abs(this.ang) <= Lv.tol;
+    if (inTol) this.inVert += dt;
+    this.hold = inTol ? this.hold + dt : Math.max(0, this.hold - dt * 1.5);
+    if (this.hold >= Lv.H) { this.finish(true); return; }
+    if (this.t > VERT_SEE_MAX + Lv.H) { this.finish(false); return; }
+    const dir = this.ang > 0 ? 'от стороны поражения' : 'к стороне поражения';
+    this.cue = inTol ? (Lv.task === 'head' && this.hold > Lv.H * 0.3 ? 'Держите и поверните голову влево и вправо' : Lv.task === 'arm' && this.hold > Lv.H * 0.3 ? 'Держите и вытяните здоровую руку вперёд' : 'Держите вертикаль…') : `Выпрямитесь к линии: ${vertDir(this.ang)}`;
+    if (inTol) this.sayOnce('hold' + this.trial, Lv.task === 'head' ? 'Держите. Теперь медленно поверните голову влево и вправо.' : Lv.task === 'arm' ? 'Держите. Вытяните здоровую руку вперёд.' : 'Хорошо, держите.');
+    else if (this.t > 3) this.sayOnce('fix' + this.trial + (this.ang > 0 ? 'p' : 'h'), `Медленно выпрямляйтесь ${dir}, к линии.`);
+  }
+  finish(ok) {
+    if (ok) { this.hits++; const pts = 10 + this.level * 2; this.score += pts; floatText(GE.aspect / 2, 0.2, '+' + pts, '#FFFFFF', 0.05); burst(GE.aspect / 2, 0.24, ['#7CF0B0', '#FFFFFF', '#FFE38A'], 16, 0.5, 0.011); sfx('level'); tick(true); }
+    else this.misses++;
+    this.outcome(ok ? 1 : 0); this.trial++;
+    if (this.trial >= VERT_TRIALS) { this.done = true; return; }
+    this.state = 'rest'; this.t = 0;
+  }
+  bg(c, overlay) {
+    const W = gcv.width, H = gcv.height;
+    if (overlay) return;
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0F1B2A'); g.addColorStop(1, '#1A2A3C'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+  // ось корпуса в координатах экрана: от середины таза через середину плеч
+  axis(inp) {
+    if (inp && inp.lm) { const h = mid(dispPt(inp.lm, 23), dispPt(inp.lm, 24)), s = mid(dispPt(inp.lm, 11), dispPt(inp.lm, 12)); return { h, len: Math.hypot(s.x - h.x, s.y - h.y), phi: Math.atan2(s.x - h.x, h.y - s.y) }; }
+    // палец и демо без позы: условная фигура, экран как зеркало
+    const phi = rad(-this.ang * this.sg); return { h: { x: GE.aspect / 2, y: 0.72 }, len: 0.32, phi, fake: true };
+  }
+  draw(c, K, inp) {
+    const A = GE.aspect;
+    if (this.state !== 'see') {
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(255,255,255,.92)';
+      c.font = `700 ${Math.round(0.046 * K)}px Unbounded, "Golos Text", sans-serif`;
+      const t1 = this.state === 'rest' ? 'Отдых' : 'Сядьте ровно', t2 = this.state === 'rest' ? 'Расслабьтесь, дышите спокойно' : 'так, как чувствуете', t3 = this.state === 'rest' ? '' : 'Экран пустой. Можно закрыть глаза';
+      c.fillText(t1, (A / 2) * K, 0.42 * K); c.font = `500 ${Math.round(0.032 * K)}px "Golos Text", sans-serif`; c.fillText(t2, (A / 2) * K, 0.49 * K);
+      if (t3) { c.fillStyle = 'rgba(255,255,255,.6)'; c.font = `500 ${Math.round(0.026 * K)}px "Golos Text", sans-serif`; c.fillText(t3, (A / 2) * K, 0.56 * K); }
+      if (this.state === 'feel') { const u = clamp(this.stillT / 2, 0, 1); c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 0.008 * K; c.beginPath(); c.arc((A / 2) * K, 0.68 * K, 0.035 * K, 0, Math.PI * 2); c.stroke(); if (u > 0) { c.strokeStyle = '#A9B8FF'; c.beginPath(); c.arc((A / 2) * K, 0.68 * K, 0.035 * K, -Math.PI / 2, -Math.PI / 2 + u * Math.PI * 2); c.stroke(); } }
+      return;
+    }
+    const ax = this.axis(inp), Lv = this.Lv, X = ax.h.x * K, Y = ax.h.y * K, L = ax.len * 1.9 * K;
+    const err = Math.abs(this.ang), col = err <= Lv.tol ? '#7CF0B0' : err <= Lv.tol * 2 ? '#FFC24A' : '#FF8A5C';
+    // линия отвеса
+    c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 0.006 * K; c.setLineDash([0.018 * K, 0.01 * K]);
+    c.beginPath(); c.moveTo(X, Y + 0.04 * K); c.lineTo(X, Math.max(0.03 * K, Y - L)); c.stroke(); c.setLineDash([]);
+    c.fillStyle = 'rgba(255,255,255,.95)'; c.beginPath(); c.moveTo(X - 0.012 * K, Y + 0.04 * K); c.lineTo(X + 0.012 * K, Y + 0.04 * K); c.lineTo(X, Y + 0.07 * K); c.closePath(); c.fill();
+    c.font = `600 ${Math.round(0.024 * K)}px "Golos Text", sans-serif`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText('вертикаль', X + 0.01 * K, Math.max(0.03 * K, Y - L));
+    // где было «ровно по ощущению»
+    if (this.felt != null) {
+      const ds = GE.mirror || ax.fake ? -1 : 1, pf = rad(ds * this.felt * this.sg);
+      c.strokeStyle = 'rgba(169,184,255,.85)'; c.lineWidth = 0.004 * K; c.setLineDash([0.008 * K, 0.008 * K]);
+      c.beginPath(); c.moveTo(X, Y); c.lineTo(X + Math.sin(pf) * L * 0.85, Y - Math.cos(pf) * L * 0.85); c.stroke(); c.setLineDash([]);
+      c.fillStyle = 'rgba(169,184,255,.95)'; c.textAlign = Math.sin(pf) >= 0 ? 'left' : 'right'; c.textBaseline = 'bottom';
+      c.fillText(`казалось ровно: ${Math.round(Math.abs(this.felt))}°`, X + Math.sin(pf) * L * 0.85 + (Math.sin(pf) >= 0 ? 6 : -6), Y - Math.cos(pf) * L * 0.85);
+    }
+    // ось тела
+    if (ax.fake) { // условная фигура для режима «пальцем»
+      c.strokeStyle = 'rgba(237,242,240,.85)'; c.lineWidth = 0.014 * K; c.lineCap = 'round';
+      const sx = X + Math.sin(ax.phi) * ax.len * K, sy = Y - Math.cos(ax.phi) * ax.len * K, nx = Math.cos(ax.phi) * 0.09 * K, ny = Math.sin(ax.phi) * 0.09 * K;
+      c.beginPath(); c.moveTo(X - nx * 0.8, Y - ny * 0.8); c.lineTo(X + nx * 0.8, Y + ny * 0.8); c.moveTo(sx - nx, sy - ny); c.lineTo(sx + nx, sy + ny); c.moveTo(X, Y); c.lineTo(sx, sy); c.stroke();
+      c.beginPath(); c.arc(X + Math.sin(ax.phi) * (ax.len + 0.1) * K, Y - Math.cos(ax.phi) * (ax.len + 0.1) * K, 0.05 * K, 0, Math.PI * 2); c.stroke();
+    }
+    c.strokeStyle = col; c.lineWidth = 0.011 * K; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(X, Y); c.lineTo(X + Math.sin(ax.phi) * L, Y - Math.cos(ax.phi) * L); c.stroke();
+    // дуга и угол
+    const r = 0.11 * K, a0 = -Math.PI / 2, a1 = -Math.PI / 2 + ax.phi;
+    c.strokeStyle = col; c.lineWidth = 0.005 * K; c.beginPath(); c.arc(X, Y, r, Math.min(a0, a1), Math.max(a0, a1)); c.stroke();
+    labelPill(c, K, ax.h.x + (ax.phi >= 0 ? -0.12 : 0.12), ax.h.y - 0.16, `${Math.round(err)}°`, err <= Lv.tol ? 'rgba(27,118,80,.92)' : 'rgba(10,15,19,.82)', '#FFFFFF');
+    // кольцо удержания
+    const u = clamp(this.hold / Lv.H, 0, 1), cx = (A - 0.08) * K, cy = 0.2 * K, rr = 0.045 * K;
+    c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = 0.01 * K; c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI * 2); c.stroke();
+    if (u > 0) { c.strokeStyle = '#7CF0B0'; c.beginPath(); c.arc(cx, cy, rr, -Math.PI / 2, -Math.PI / 2 + u * Math.PI * 2); c.stroke(); }
+  }
+  demoObjects() { this.state = 'see'; this.ang = 7; this.felt = 12; this.hold = 1.2; }
+  autoIdle() { return { s: 0, lean: 12 * this.sg, armL: { a: 10 }, armR: { a: 10 } }; }
+  autopilot(dt) {
+    const A = this.ap || (this.ap = { a: 12 });
+    let want;
+    if (this.state === 'feel') want = Math.max(1.5, 14 - this.trial * 2.6);
+    else if (this.state === 'see') want = this.t < 1.4 ? A.a : this.trial % 3 === 2 && this.t < 7 ? 5.5 : 0.6;
+    else want = 12;
+    A.a = approach(A.a, want, dt, 0.6);
+    return { s: 0, lean: A.a * this.sg, armL: { a: 10 }, armR: { a: 10 } };
+  }
+  result() {
+    const att = this.hits + this.misses, acc = att ? this.hits / att : 0, F = this.feels, touch = GE.src === 'touch';
+    const meanAbs = F.length ? F.reduce((t, x) => t + Math.abs(x), 0) / F.length : null;
+    const extra = [['Попыток', String(att)], ['Ровно по ощущению: первая попытка', F.length ? vertDir(F[0]) : '—'], ['Ровно по ощущению: последняя', F.length ? vertDir(F[F.length - 1]) : '—'],
+      ['Средняя ошибка ощущения вертикали', meanAbs == null ? '—' : `${Math.round(meanAbs)}°`], [`Сами нашли вертикаль (±${VERT_SELF}°)`, `${this.selfFound} из ${F.length}`],
+      ['Время в вертикали', `${Math.round(this.inVert)} с`], ['Уровень', `${this.level0} → ${this.level}`]];
+    if (!touch && GE.src === 'camera') extra.push(['Телефон', TILT.ok ? `наклон ${Math.abs(TILT.roll).toFixed(1).replace('.', ',')}°` : 'датчик наклона недоступен: ровность телефона не проверена']);
+    const hint = touch ? 'good' : meanAbs != null && meanAbs > 6 ? 'vertfeel' : acc < 0.5 && att >= 3 ? 'verthold' : 'good';
+    const save = { level: this.level };
+    if (!touch && meanAbs != null) Object.assign(save, { feel: Math.round(meanAbs * 10) / 10, feelLast: Math.round(F[F.length - 1]), self: this.selfFound, trials: F.length });
+    return { id: 'vert', score: this.score, reps: this.hits, misses: this.misses, hint, stars: starsFor(this.hits, acc, 0), extra, save, goodText: 'Хорошо: вертикаль найдена и удержана. Продолжайте каждый день.' };
+  }
+}
+
+function makeGame(id, p) { const st = gs(p, id); return id === 'vert' ? new VertGame(p, st) : id === 'fruit' ? new FruitGame(p, st) : id === 'balloon' ? new BalloonGame(p, st) : id === 'rocket' ? new RocketGame(p, st) : id === 'jug' ? new JugGame(p, st) : new BoatGame(p, st); }
 
 // ---------- Экран игр ----------
 function renderGames() {
@@ -2111,6 +2291,8 @@ function openGame(id) {
   const g = GAMES[id], p = cur();
   $('#h-game').textContent = g.name; $('#game-goal').textContent = g.goal; $('#game-how').textContent = g.how;
   const sf = $('#game-safety'); sf.hidden = !g.safety; sf.textContent = g.safety || '';
+  const bk = $('#g-back'); bk.dataset.go = g.exercise ? 'exercises' : 'games'; bk.textContent = g.exercise ? '‹ Упражнения' : '‹ Игры'; $('#g-dur').hidden = !!g.noDur;
+  $('#game-src [data-gsrc="camera"]').textContent = g.exercise ? 'Начать с камерой' : 'Играть с камерой';
   $('#game-intro').hidden = false; $('#game-controls').hidden = true; $('#game-result').hidden = true;
   $$('#g-dur button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.dur) === GE.dur));
   setupCanvas(0.75); GE.src = 'touch'; GE.game = makeGame(id, p); GE.game.demoObjects(); GE.parts = []; GE.clock = 0;
@@ -2120,6 +2302,7 @@ function openGame(id) {
 }
 function gameFail(msg) { stopGame(); $('#game-intro').hidden = false; $('#game-controls').hidden = true; banner(msg, true); }
 async function startGame(src) {
+  if (src === 'camera' && GE.id === 'vert') tiltStart();
   stopGame(); const tok = GE.tok;
   try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume && audioCtx.resume(); } catch (e) { }
   const p = cur();
@@ -2137,6 +2320,7 @@ async function startGame(src) {
     GE.mirror = true; setupCanvas((gvideo.videoWidth || 480) / (gvideo.videoHeight || 640));
   } else setupCanvas(0.75);
   GE.game = makeGame(GE.id, p); GE.running = true; GE.tPrev = performance.now();
+  requestAnimationFrame(() => { const st = $('#gstage'), r = st.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) st.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   if (src === 'touch') banner(GE.id === 'rocket' ? 'Тяните палец вверх (встать) и вниз (сесть)' : GE.id === 'jug' ? 'Ведите пальцем к кувшину: так переносится вес' : GE.id === 'boat' ? 'Ведите пальцем влево и вправо' : 'Ведите пальцем по экрану', false, 2.2);
   else hideBanner();
   gloop();
@@ -2167,18 +2351,19 @@ function gloop() {
     GE.missingT = inp.ok ? 0 : GE.missingT + dt;
     if (GE.missingT < 0.6) { if (GE.missBanner) { hideBanner(); GE.missBanner = false; } GE.time += dt; GE.game.update(dt, inp); }
     else { banner(missingText(), true); GE.missBanner = true; }
-    if (GE.time >= GE.dur) { endGame(); return; }
+    if (GE.time >= (GE.game.timeLimit || GE.dur) || GE.game.done) { endGame(); return; }
   }
   updateParts(dt); drawGameFrame(inp); gHud();
 }
 function drawGameFrame(inp) {
   const c = gx, W = gcv.width, H = gcv.height, K = H;
   c.setTransform(1, 0, 0, 1, 0, 0);
-  if (GE.src === 'camera' && gvideo.readyState >= 2) {
+  const hid = GE.phase === 'play' && GE.game.hideVideo && GE.game.hideVideo();   // шаг «по ощущению»: себя на экране не видно
+  if (GE.src === 'camera' && gvideo.readyState >= 2 && !hid) {
     c.save(); if (GE.mirror) { c.translate(W, 0); c.scale(-1, 1); } c.drawImage(gvideo, 0, 0, W, H); c.restore();
     c.fillStyle = 'rgba(6,10,14,.42)'; c.fillRect(0, 0, W, H); GE.game.bg(c, true);
   } else GE.game.bg(c, false);
-  if (inp.lm) drawSkelG(c, K, inp.lm, GE.game.warn(inp));
+  if (inp.lm && !hid) drawSkelG(c, K, inp.lm, GE.game.warn(inp));
   GE.game.draw(c, K, inp);
   drawHandG(c, K, inp);
   drawParts(c, K);
@@ -2186,9 +2371,9 @@ function drawGameFrame(inp) {
 function gHud() {
   const gm = GE.game; if (!gm) return;
   setText($('#g-score'), `Очки ${gm.score}`); setText($('#g-level'), gm.levelLabel());
-  const rem = Math.max(0, GE.dur - GE.time); setText($('#g-time'), `${Math.floor(rem / 60)}:${pad(Math.floor(rem % 60))}`);
+  const rem = Math.max(0, GE.dur - GE.time); setText($('#g-time'), gm.timeLabel ? gm.timeLabel() : `${Math.floor(rem / 60)}:${pad(Math.floor(rem % 60))}`);
   const cue = GE.running && GE.phase === 'play' ? gm.cue : '';
-  const el = $('#g-cue'), html = cue ? `<span class="pill ${/наклон (влево|вправо)|^Вес на|^Держите/.test(cue) ? '' : 'warn'}">${esc(cue)}</span>` : '';
+  const el = $('#g-cue'), html = cue ? `<span class="pill ${/наклон (влево|вправо)|^Вес на|^Держите|^Выпрямитесь к линии/.test(cue) ? '' : 'warn'}">${esc(cue)}</span>` : '';
   if (el.innerHTML !== html) el.innerHTML = html;
 }
 function endGame() {
@@ -2198,18 +2383,18 @@ function endGame() {
 }
 function renderGameResult(r) {
   const p = cur(), g = GAMES[r.id], st = gs(p, r.id), record = !r.demo && r.score > (st.best || 0) && r.score > 0;
-  let html = `<div class="row between"><h2>Итог игры «${esc(g.name)}»</h2>${r.demo ? '<span class="chip example">Демо, не сохраняется</span>' : (r.reps > 0 ? '<span class="chip good">Сохранено в дозу</span>' : '<span class="chip">Нет засчитанных движений</span>')}</div>`;
+  let html = `<div class="row between"><h2>Итог ${g.exercise ? 'упражнения' : 'игры'} «${esc(g.name)}»</h2>${r.demo ? '<span class="chip example">Демо, не сохраняется</span>' : (r.reps > 0 ? '<span class="chip good">Сохранено в дозу</span>' : '<span class="chip">Нет засчитанных движений</span>')}</div>`;
   html += `<div class="stars" aria-label="${r.stars} из 3 звёзд">${[0, 1, 2].map(i => `<span class="${i < r.stars ? '' : 'off'}">★</span>`).join('')}</div>`;
   html += `<dl class="kv"><dt>Очки</dt><dd>${r.score}${record ? ' · новый рекорд' : st.best ? ` · рекорд ${st.best}` : ''}</dd><dt>Засчитано</dt><dd>${unitOf(r.id, r.reps)}</dd>${r.extra.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
-  html += `<div class="hint ${r.hint === 'good' ? 'good' : ''}">${esc(r.hint === 'good' ? 'Хорошая игра: движения без компенсаций. Продолжайте.' : HINTS[r.hint])}</div>`;
-  html += `<div class="row"><button class="btn primary" style="flex:1" type="button" id="gr-again">Ещё раунд</button><button class="btn secondary" style="flex:1" type="button" data-go="games">К играм</button></div>`;
+  html += `<div class="hint ${r.hint === 'good' ? 'good' : ''}">${esc(r.hint === 'good' ? (r.goodText || 'Хорошая игра: движения без компенсаций. Продолжайте.') : HINTS[r.hint])}</div>`;
+  html += `<div class="row"><button class="btn primary" style="flex:1" type="button" id="gr-again">${g.exercise ? 'Ещё подход' : 'Ещё раунд'}</button><button class="btn secondary" style="flex:1" type="button" data-go="${g.exercise ? 'exercises' : 'games'}">${g.exercise ? 'К упражнениям' : 'К играм'}</button></div>`;
   const box = $('#game-result'); box.innerHTML = html; box.hidden = false; $('#game-controls').hidden = true; $('#game-intro').hidden = true;
   $('#gr-again').addEventListener('click', () => startGame(r.src));
   if (!r.demo && r.reps + r.misses > 0) {
     p.games = p.games || {}; const s = p.games[r.id] = Object.assign({ best: 0, plays: 0 }, p.games[r.id]);
     s.plays++; s.best = Math.max(s.best, r.score); s.stars = Math.max(s.stars || 0, r.stars); Object.assign(s, r.save); if (r.bestAng) s.bestAng = Math.max(s.bestAng || 0, r.bestAng);
-    const d = todayIso(); p.dose = p.dose || {}; p.dose[d] = p.dose[d] || {}; const key = 'g_' + r.id; p.dose[d][key] = (p.dose[d][key] || 0) + r.reps;
-    p.sessions = p.sessions || []; p.sessions.unshift(Object.assign({ date: d, ex: key, reps: r.reps, partial: r.misses, hint: r.hint, score: r.score }, r.save && r.save.loadAff != null ? { load: r.save.loadAff, rest: r.save.restAff } : {})); p.sessions = p.sessions.slice(0, 60);
+    const d = todayIso(); p.dose = p.dose || {}; p.dose[d] = p.dose[d] || {}; const key = g.doseKey || 'g_' + r.id; p.dose[d][key] = (p.dose[d][key] || 0) + r.reps;
+    p.sessions = p.sessions || []; p.sessions.unshift(Object.assign({ date: d, ex: key, reps: r.reps, partial: r.misses, hint: r.hint, score: r.score }, r.save && r.save.loadAff != null ? { load: r.save.loadAff, rest: r.save.restAff } : {}, r.save && r.save.feel != null ? { feel: r.save.feel, feelLast: r.save.feelLast, self: r.save.self, trials: r.save.trials } : {})); p.sessions = p.sessions.slice(0, 60);
     saveStore();
   }
   say(r.hint === 'good' ? 'Отличная игра' : HINTS[r.hint]);
