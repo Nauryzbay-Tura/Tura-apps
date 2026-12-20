@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TURA Smart Phrase</title>
+<meta name="theme-color" content="#EDF1EE">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Layout: a two-sided communication tool. Patient side works without reading: pictures, sound, a fixed
+   yes / don't know / wait / no bar, body map, room scene. Partner side (relative, clinician) asks yes/no
+   questions, offers picture choices, shows now/next and turns typed text into pictures.
+   Word classes are tinted with the Fitzgerald key used on AAC boards. */
+:root{
+  --bg:#EDF1EE; --surface:#FFFFFF; --ink:#15221E; --muted:#56645E; --line:#D2DAD5;
+  --chosen:#1B6A5B; --chosen-ink:#FFFFFF; --chosen-soft:#DCEDE7;
+  --ai:#8A5A12; --ai-soft:#FBF2E1;
+  --sos:#C3262E; --sos-ink:#FFFFFF; --med:#AE4128;
+  --yes:#1F8A4C; --nope:#C73A3A; --wait:#B7791F; --unsure:#6B7A74;
+  --scene-wall:#E3ECEA; --scene-floor:#D8CDBA; --scene-spot:#FFFFFF;
+  --fk-person:#D4A100; --fk-verb:#2F9450; --fk-noun:#DB7419; --fk-desc:#2E78C7; --fk-q:#8550C0;
+  --fk-time:#1C8F9C; --fk-social:#C94F86; --fk-neg:#CC3A3A; --fk-cat:#8A9893;
+  --font-ui:"Golos Text","Segoe UI",Roboto,system-ui,sans-serif;
+  --font-mark:"Unbounded","Golos Text",system-ui,sans-serif;
+  --tile:136px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0F1714; --surface:#17211E; --ink:#E6EEEA; --muted:#9BA9A3; --line:#2A3732;
+  --chosen:#41A690; --chosen-ink:#07130F; --chosen-soft:#1B342E;
+  --ai:#E4B767; --ai-soft:#2D2617; --sos:#E5484D; --sos-ink:#FFFFFF; --med:#E8836A;
+  --yes:#4CC27E; --nope:#F07070; --wait:#E3A548; --unsure:#93A39C;
+  --scene-wall:#1C2926; --scene-floor:#3A3226; --scene-spot:#22302C;
+  --fk-person:#E8C547; --fk-verb:#5CC27C; --fk-noun:#F0974A; --fk-desc:#6AA7EC; --fk-q:#B48AE6;
+  --fk-time:#4DC0CC; --fk-social:#E883B1; --fk-neg:#F07272; --fk-cat:#7E8C87; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0F1714; --surface:#17211E; --ink:#E6EEEA; --muted:#9BA9A3; --line:#2A3732;
+  --chosen:#41A690; --chosen-ink:#07130F; --chosen-soft:#1B342E;
+  --ai:#E4B767; --ai-soft:#2D2617; --sos:#E5484D; --sos-ink:#FFFFFF; --med:#E8836A;
+  --yes:#4CC27E; --nope:#F07070; --wait:#E3A548; --unsure:#93A39C;
+  --scene-wall:#1C2926; --scene-floor:#3A3226; --scene-spot:#22302C;
+  --fk-person:#E8C547; --fk-verb:#5CC27C; --fk-noun:#F0974A; --fk-desc:#6AA7EC; --fk-q:#B48AE6;
+  --fk-time:#4DC0CC; --fk-social:#E883B1; --fk-neg:#F07272; --fk-cat:#7E8C87; color-scheme:dark }
+
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+img{max-width:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:16px;line-height:1.45}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--chosen);outline-offset:2px}
+.app{flex:1 1 auto;min-height:0;width:100%;box-sizing:border-box;display:flex;flex-direction:column;max-width:1180px;margin:0 auto;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#tura-core-bar{flex:0 0 auto}
+#tura-core-bar ~ .app{padding-top:0}
+
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-block:10px 6px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:8px;min-width:0}
+.mark{font-family:var(--font-mark);font-weight:600;letter-spacing:.06em;font-size:15px;color:var(--chosen)}
+.brand span+span{font-weight:600;color:var(--muted);font-size:14px;white-space:nowrap}
+.top-actions{display:flex;gap:6px;flex-wrap:wrap}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--muted)}
+.ghost[aria-pressed="true"]{background:var(--chosen-soft);color:var(--ink);border-color:var(--chosen)}
+.modes{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.modes button{border:0;background:transparent;padding:6px 12px;font-size:13px;font-weight:600;color:var(--muted)}
+.modes button[aria-pressed="true"]{background:var(--chosen);color:var(--chosen-ink)}
+
+/* icons (emoji or a family photo) */
+.ic{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.ic img{width:1.15em;height:1.15em;object-fit:cover;border-radius:22%}
+.tile .ic img{width:calc(var(--tile)*.5);height:calc(var(--tile)*.5);border-radius:14px}
+
+/* universal answer bar */
+.answers{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-block:4px 10px}
+.ans{min-height:68px;border-radius:16px;border:2px solid var(--a);background:color-mix(in srgb,var(--a) 14%,var(--surface));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:700;font-size:14px}
+.ans .ic{font-size:32px}
+.ans.yes{--a:var(--yes)} .ans.nope{--a:var(--nope)} .ans.dunno{--a:var(--unsure)} .ans.wait{--a:var(--wait)}
+
+.compose{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px;display:grid;gap:10px;min-width:0}
+.compose-row{display:flex;gap:8px;align-items:flex-start}
+.chips{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0;min-height:48px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--chosen);color:var(--chosen-ink);border:0;border-radius:12px;padding:6px 10px 6px 8px;font-weight:600;font-size:15px}
+.chip .ic{font-size:26px}
+.chip .x{opacity:.7;font-size:13px;margin-left:2px}
+.placeholder{color:var(--muted);font-size:15px}
+.placeholder .ic{font-size:26px;opacity:.6}
+.clear{border:1px solid var(--line);background:transparent;border-radius:12px;padding:10px 12px;font-size:14px;color:var(--muted);white-space:nowrap}
+.phrases{display:flex;gap:6px;overflow-x:auto;min-width:0;padding-bottom:2px;scrollbar-width:thin}
+.phrases:empty{display:none}
+.phr-row{display:flex;gap:4px;align-items:stretch;flex:0 0 auto;max-width:88%}
+.phr{min-width:0;display:flex;align-items:center;gap:8px;text-align:left;background:var(--ai-soft);border:1.5px dashed var(--ai);border-radius:12px;
+  padding:5px 10px;font-size:15px;font-weight:600;min-height:44px;line-height:1.2}
+.phr .tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:24ch}
+.phr .tag{font-size:13px;color:var(--med)}
+.phr .strip{flex-wrap:nowrap;gap:2px}
+.phr .strip .ic{font-size:20px;width:30px;height:30px;border-radius:8px}
+.listen{flex:0 0 40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:18px}
+.strip{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.strip .ic{font-size:30px;width:44px;height:44px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.strip.big{gap:10px;justify-content:center}
+.strip.big .ic{font-size:clamp(44px,9vw,76px);width:clamp(72px,14vw,120px);height:clamp(72px,14vw,120px);border-radius:20px}
+.strip.big .ic img{width:100%;height:100%;border-radius:18px}
+.strip .ic img{width:100%;height:100%;border-radius:9px}
+.hint{color:var(--muted);font-size:15px;padding:6px 2px}
+
+/* core-word toolbar */
+.toolbar{display:grid;gap:6px;padding-block:10px 0;min-width:0}
+.tb-row{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+@media (max-width:760px){.tb-row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}}
+.core{flex:0 0 auto;min-width:60px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  border-radius:12px;border:1px solid color-mix(in srgb,var(--fk) 45%,var(--line));background:color-mix(in srgb,var(--fk) 14%,var(--surface));
+  font-weight:600;font-size:13.5px;padding:4px 9px;line-height:1.15}
+.core .ic{font-size:24px}
+.core[aria-pressed="true"]{background:var(--chosen);color:var(--chosen-ink);border-color:var(--chosen)}
+.tb-sep{flex:0 0 1px;align-self:stretch;background:var(--line);margin-inline:4px}
+
+.fk-person{--fk:var(--fk-person)} .fk-verb{--fk:var(--fk-verb)} .fk-noun{--fk:var(--fk-noun)} .fk-desc{--fk:var(--fk-desc)}
+.fk-q{--fk:var(--fk-q)} .fk-time{--fk:var(--fk-time)} .fk-social{--fk:var(--fk-social)} .fk-neg{--fk:var(--fk-neg)} .fk-cat{--fk:var(--fk-cat)}
+
+.body{display:grid;grid-template-columns:1fr;gap:14px;min-height:0;flex:1 1 auto;padding-block:12px}
+@media (min-width:980px){.body.with-engine{grid-template-columns:minmax(0,1fr) 360px}}
+.stage{overflow:auto;min-height:0;min-width:0}
+.question{font-size:15px;color:var(--muted);margin:0 0 10px;font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tile),1fr));gap:10px}
+.grid.small{--tile:104px}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.tool{border-radius:18px;border:2px solid var(--chosen);background:var(--chosen-soft);min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;font-size:15px}
+.tool .ic{font-size:44px}
+@media (max-width:560px){
+  .tool{min-height:70px} .tool .ic{font-size:32px}
+  .ans{min-height:54px} .ans .ic{font-size:26px}
+  .compose{padding:8px;gap:6px} .chips{min-height:40px}
+  .top{padding-block:8px 4px} #btnEngine{display:none}
+  .figure svg{max-width:210px}
+  .nav button{min-height:56px}
+}
+.figure svg{max-height:56vh}
+.tile{--fk:var(--fk-cat);background:color-mix(in srgb,var(--fk) 11%,var(--surface));border:1px solid color-mix(in srgb,var(--fk) 40%,var(--line));
+  border-radius:18px;min-height:var(--tile);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px;transition:border-color .15s}
+.tile.fk-cat{background:var(--surface);border-color:var(--line)}
+.tile:hover{border-color:var(--chosen)}
+.tile:active{background:var(--chosen-soft)}
+.tile.armed{box-shadow:0 0 0 4px var(--chosen);border-color:var(--chosen)}
+.tile .ic{font-size:calc(var(--tile)*.38)}
+.tile .l{font-size:17px;font-weight:600;text-align:center;line-height:1.2}
+.grid.small .tile .l{font-size:14.5px}
+.tile.more{border:2px dashed var(--line);color:var(--muted);background:transparent}
+.tile.more .ic{font-size:calc(var(--tile)*.26)}
+.tile.pinned{box-shadow:inset 0 0 0 2px var(--med)}
+
+/* reading levels */
+.read-none .tile .l,.read-none .chip .lb,.read-none .core .lb,.read-none .nav .lb,.read-none .ans .lb,.read-none .tool .lb,
+.read-none .phr .tx,.read-none .phr .tag,.read-none .question,.read-none .placeholder .lb,.read-none .seg-ic .lb{display:none}
+.read-none .tile{gap:0}
+.read-none .placeholder{display:none}
+.read-none .chips{min-height:36px}
+
+/* body map */
+.bodywrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:640px){.bodywrap{grid-template-columns:1fr}.bodyside{order:-1}}
+.figure{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px;display:grid;justify-items:center;gap:8px}
+.figure svg{width:100%;max-width:300px;height:auto}
+.part{fill:var(--bg);stroke:var(--muted);stroke-width:1.5;cursor:pointer;transition:fill .12s}
+.part:hover{fill:var(--chosen-soft)}
+.part.on{fill:color-mix(in srgb,var(--nope) 35%,var(--surface));stroke:var(--nope);stroke-width:2.5}
+.part:focus-visible{outline:none;stroke:var(--chosen);stroke-width:3}
+.bodyside{display:grid;gap:12px;align-content:start}
+.seg-ic{display:flex;gap:8px;flex-wrap:wrap}
+.seg-ic button{flex:1 1 90px;min-height:72px;border-radius:14px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:600;font-size:13px}
+.seg-ic button .ic{font-size:32px}
+.seg-ic button[aria-pressed="true"]{border:3px solid var(--chosen);background:var(--chosen-soft)}
+.faces{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.face{min-height:76px;border-radius:14px;border:2px solid var(--fc);background:color-mix(in srgb,var(--fc) 16%,var(--surface));display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
+.face .ic{font-size:30px}
+.mirror{font-size:12.5px;color:var(--muted);text-align:center;margin:0}
+
+/* room scene */
+.scene{position:relative;width:100%;max-width:100%;aspect-ratio:16/10;border-radius:18px;overflow:hidden;border:1px solid var(--line);
+  background:linear-gradient(to bottom,var(--scene-wall) 0 60%,var(--scene-floor) 60% 100%)}
+.scene .spot{position:absolute;transform:translate(-50%,-50%);border:0;border-radius:50%;background:var(--scene-spot);
+  width:clamp(40px,10vw,88px);height:clamp(40px,10vw,88px);font-size:clamp(24px,5.6vw,50px);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--chosen) 35%,transparent)}
+.scene .spot:hover{box-shadow:0 0 0 4px var(--chosen)}
+.scene .spot .ic img{width:clamp(40px,8vw,72px);height:clamp(40px,8vw,72px);border-radius:50%}
+.scene .winframe{position:absolute;left:6%;top:6%;width:30%;height:34%;border:6px solid color-mix(in srgb,var(--muted) 40%,transparent);border-radius:8px}
+.scene .table{position:absolute;left:44%;top:66%;width:34%;height:5%;border-radius:6px;background:color-mix(in srgb,var(--muted) 35%,transparent)}
+
+/* engine */
+.engine{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;overflow:auto;min-height:0;font-size:14px;display:grid;gap:12px;align-content:start;min-width:0}
+.engine h3{margin:0;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-variant-numeric:tabular-nums;margin:0}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}
+.hyps{display:grid;gap:6px}
+.hy{display:grid;gap:3px}
+.hy .t{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.hy .t span:first-child{min-width:0;overflow-wrap:anywhere}
+.hy .t span:last-child{font-variant-numeric:tabular-nums;color:var(--muted)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--chosen)}
+.strategy{background:var(--chosen-soft);border-radius:12px;padding:10px 12px;font-weight:600}
+.llm{font-size:13px;color:var(--muted);margin:0}
+.llm b{color:var(--ink)}
+pre{margin:0;background:var(--bg);border-radius:10px;padding:10px;font-size:11.5px;overflow:auto;max-height:240px;line-height:1.4}
+.note{font-size:12.5px;color:var(--muted);margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.legend span{font-size:12px;font-weight:600;padding:3px 8px;border-radius:8px;background:color-mix(in srgb,var(--fk) 16%,var(--surface));border:1px solid color-mix(in srgb,var(--fk) 45%,var(--line))}
+
+.nav{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding-block:8px 10px;border-top:1px solid var(--line)}
+.nav button{background:var(--surface);border:1px solid var(--line);border-radius:14px;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;padding:4px 2px;text-align:center;line-height:1.15}
+.nav .ic{font-size:26px}
+.nav .sosbtn{background:var(--sos);color:var(--sos-ink);border-color:var(--sos)}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:16px;align-content:start}
+.big{font-size:clamp(24px,4.5vw,36px);font-weight:700;line-height:1.2;text-wrap:balance}
+.for-partner{font-size:15px;color:var(--muted);text-align:center;margin:0}
+.eyebrow{font-size:12px;letter-spacing:.07em;text-transform:uppercase;font-weight:600;color:var(--muted)}
+.eyebrow.ok{color:var(--chosen)} .eyebrow.ai{color:var(--ai)} .eyebrow.med{color:var(--med)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.btn{border-radius:14px;padding:14px 18px;font-weight:600;font-size:17px;border:1px solid var(--line);background:var(--surface);min-height:58px}
+.btn.primary{background:var(--chosen);color:var(--chosen-ink);border-color:var(--chosen)}
+.btn.wide{flex:1 1 200px}
+.btn:disabled{opacity:.45;cursor:default}
+.bigyn{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bigyn button{min-height:120px;border-radius:22px;font-size:64px;border:3px solid var(--a);background:color-mix(in srgb,var(--a) 16%,var(--surface))}
+.bigyn .y{--a:var(--yes)} .bigyn .n{--a:var(--nope)}
+.small-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.icbtn{min-width:72px;min-height:64px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-size:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.icbtn .lb{font-size:12px;font-weight:600}
+.list{display:grid;gap:8px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:16px}
+.item .tx{min-width:0;flex:1}
+.item small{color:var(--muted);white-space:nowrap}
+.field{display:grid;gap:6px}
+.field label,.field .lbl{font-size:14px;font-weight:600}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 14px;font-weight:600;min-width:52px}
+.seg button[aria-pressed="true"]{background:var(--chosen);color:var(--chosen-ink);border-color:var(--chosen)}
+input[type=text],select{font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;box-sizing:border-box}
+input[type=range]{width:100%}
+input[type=file]{font:inherit;font-size:14px;max-width:100%}
+.check{display:flex;gap:10px;align-items:center;font-size:15px}
+
+/* partner side */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.pact{text-align:left;border-radius:16px;border:1px solid var(--line);background:var(--surface);padding:14px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center}
+.pact .ic{font-size:34px;grid-row:span 2}
+.pact b{font-size:16px}
+.pact span:last-child{font-size:13.5px;color:var(--muted)}
+.tips{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px}
+.log{display:grid;gap:6px}
+.log div{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;border-bottom:1px solid var(--line);padding-block:6px}
+.log div b{white-space:nowrap}
+.picked{display:flex;gap:8px;flex-wrap:wrap;min-height:60px;align-items:center}
+.nn{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nn h4{margin:0 0 8px;font-size:14px}
+.nn .grid{--tile:84px}
+.nn .tile .l{font-size:13px}
+.nn .tile.on{border:3px solid var(--chosen);background:var(--chosen-soft)}
+@media (max-width:640px){.nn{grid-template-columns:1fr}}
+
+/* full-screen view shown to the patient */
+.show{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;
+  padding:calc(20px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.show .close{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600}
+.show .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;width:min(900px,100%)}
+.show .opt{min-height:180px;border-radius:24px;border:2px solid var(--line);background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:18px}
+.show .opt .ic{font-size:84px}
+.show .opt .ic img{width:120px;height:120px;border-radius:20px}
+.show .opt.on{border:5px solid var(--chosen);background:var(--chosen-soft)}
+.show .yn{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;width:min(760px,100%)}
+.show .yn button{min-height:150px;border-radius:24px;border:3px solid var(--a);background:color-mix(in srgb,var(--a) 15%,var(--surface));font-size:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.show .yn button .lb{font-size:16px;font-weight:700}
+.show .yn .y{--a:var(--yes)} .show .yn .u{--a:var(--unsure)} .show .yn .n{--a:var(--nope)}
+.show .yn button.on{box-shadow:0 0 0 6px var(--a)}
+.show .nnview{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:min(860px,100%)}
+.show .nnview div{border-radius:24px;border:2px solid var(--line);background:var(--surface);min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.show .nnview div:first-child{border:4px solid var(--chosen)}
+.show .nnview .ic{font-size:96px}
+.show .nnview .k{font-size:44px}
+.show .said{font-size:16px;color:var(--muted);text-align:center;max-width:60ch;margin:0}
+
+.sos{position:fixed;inset:0;background:var(--sos);color:var(--sos-ink);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;
+  padding:calc(24px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
+.sos .big{font-size:clamp(32px,8vw,64px)}
+.sos .kz{font-size:clamp(20px,4vw,30px);opacity:.92}
+.sos .row{justify-content:center}
+.sos .btn{background:transparent;color:var(--sos-ink);border:2px solid currentColor}
+.sos .note{color:var(--sos-ink);opacity:.85}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand"><span class="mark">TURA</span><span>Smart Phrase</span></div>
+    <div class="top-actions">
+      <div class="modes" role="group" aria-label="Кто пользуется">
+        <button id="modePatient" aria-pressed="true">Пациент</button>
+        <button id="modePartner" aria-pressed="false">Собеседник</button>
+      </div>
+      <button class="ghost" id="btnEngine" aria-pressed="false">Движок</button>
+      <button class="ghost" id="btnSettings">Настройки</button>
+    </div>
+  </header>
+
+  <section class="answers" id="answers" aria-label="Быстрые ответы"></section>
+
+  <section class="compose" id="compose" aria-live="polite">
+    <div class="compose-row">
+      <div class="chips" id="chips"></div>
+      <button class="clear" id="btnClear" aria-label="Сброс">✕</button>
+    </div>
+    <div class="phrases" id="phrases"></div>
+  </section>
+
+  <section class="toolbar" id="toolbar" aria-label="Слова для фразы"></section>
+
+  <div class="body" id="body">
+    <main class="stage" id="stage"></main>
+    <aside class="engine" id="engine" hidden></aside>
+  </div>
+
+  <nav class="nav" id="nav" aria-label="Постоянные кнопки">
+    <button id="navHome" aria-label="Главная"><span class="ic">🏠</span><span class="lb">Главная</span></button>
+    <button id="navWords" aria-label="Все слова"><span class="ic">📚</span><span class="lb">Все слова</span></button>
+    <button id="navFav" aria-label="Избранное"><span class="ic">⭐</span><span class="lb">Избранное</span></button>
+    <button id="navSos" class="sosbtn" aria-label="Срочно"><span class="ic">🆘</span><span class="lb">Срочно</span></button>
+    <button id="navSpeak" aria-label="Сказать"><span class="ic">🔊</span><span class="lb">Сказать</span></button>
+    <button id="navBack" aria-label="Назад"><span class="ic">⌫</span><span class="lb">Назад</span></button>
+  </nav>
+</div>
+
+<div class="show" id="show" hidden role="dialog" aria-label="Экран для пациента"></div>
+
+<div class="sos" id="sos" hidden role="alertdialog" aria-label="Срочная помощь">
+  <div class="big">🆘<br>Мне нужна помощь!<br>Подойдите ко мне.</div>
+  <div class="kz">Маған көмек керек! Жаныма келіңізші.</div>
+  <div class="row">
+    <button class="btn" id="sosRepeat">🔊 Повторить</button>
+    <button class="btn" id="sosClose">Закрыть</button>
+  </div>
+  <div class="note">Работает без интернета</div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="../core/tura-core.js"></script>
+<script>
+/* ---------- storage: one JSON object per patient in localStorage 'tura-phrase-v1' ----------
+   The shared TURA core swaps this key when the instructor switches patients. */
+const SKEY='tura-phrase-v1';
+let DB=(()=>{try{const v=localStorage.getItem(SKEY);const o=v?JSON.parse(v):null;return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return {}}})();
+function persist(){
+  try{localStorage.setItem(SKEY,JSON.stringify(DB));return true}catch(e){}
+  // storage full (usually photos): keep everything else
+  try{const lite=Object.assign({},DB,{photos:{}});localStorage.setItem(SKEY,JSON.stringify(lite));return false}catch(e){return false}
+}
+const store={get(k,d){const v=DB[k];return v===undefined||v===null?d:v},
+             set(k,v){DB[k]=v;persist()}};
+
+/* ---------- shared TURA core: patient profile ---------- */
+const corePt=(()=>{try{return window.TuraCore?TuraCore.attach('phrase'):null}catch(e){return null}})();
+
+const settings=Object.assign({n:6,size:'L',rate:.85,speakLabels:true,g:'m',tb:'compact',read:'labels',preview:false,sug:'compact',sugN:2},store.get('settings',{}));
+if(settings.v!==4){ settings.read='labels'; settings.sug='compact'; settings.sugN=2; settings.v=4 }
+if(!settings.user||typeof settings.user!=='object') settings.user={};   // keys the family / clinician set by hand
+// Defaults from the shared assessment, only for settings nobody has set yet
+(function coreDefaults(){
+  if(!corePt) return;
+  const def=(k,v)=>{ if(!settings.user[k]&&v!=null) settings[k]=v };
+  const sx=String(corePt.sex||corePt.gender||'').toLowerCase();
+  if(/^(f|ж|female|жен)/.test(sx)) def('g','f'); else if(/^(m|м|male|муж)/.test(sx)) def('g','m');
+  const sp=corePt.speech; if(!sp||typeof sp!=='object') return;
+  const comp=sp.comprehension, read=sp.reading, expr=sp.expression;
+  if(read==='poor'||comp==='poor') def('read','none'); else if(read==='ok') def('read','labels');
+  if(comp==='poor'){ def('n',4); def('size','XL'); def('tb','compact') }
+  else if(comp==='partial'){ def('n',6); def('size','L'); def('tb','compact') }
+  else if(comp==='ok'){ def('n',8); def('size','L'); def('tb',expr==='poor'?'compact':'full') }
+})();
+
+/* =====================================================================
+   A. LEXICON — every symbol has a word class (Fitzgerald key) and, for
+   content words, the grammar the sentence builder needs.
+   ===================================================================== */
+const SYM={};
+function sym(id,e,l,o){SYM[id]=Object.assign({id,e,l,entry:false,fk:'noun',grp:'other',kind:'other',f:.5},o||{})}
+const F=s=>{const [nom,acc,gen,dat,ins,prep]=s.split('|');return {nom,acc,gen,dat,ins,prep}};
+
+// Core words: always in the toolbar, never in the grid. They shape the sentence, not its topic.
+const CORE=[['me','🧑','Я','person'],['you','👉','Вы','person'],['want','🙋','Хочу','verb'],['need','📌','Нужно','verb'],['can','👌','Можно','verb'],
+  ['no','🚫','Не','neg'],['help','🤝','Помогите','social'],['more','➕','Ещё','desc'],['strong','❗','Очень','desc'],
+  ['where','📍','Где?','q'],['when','🕰️','Когда?','q'],['what','❓','Что?','q'],['who','👤','Кто?','q'],['why','⁉️','Почему?','q']];
+const TIMEW=[['now','⏱️','Сейчас','сейчас'],['today','📅','Сегодня','сегодня'],['tomorrow','🌅','Завтра','завтра'],['yesterday','⏪','Вчера','вчера'],['later','⏳','Потом','потом']];
+const ANSW=[['yes','👍','Да','Да.'],['nope','👎','Нет','Нет.'],['dunno','🤷','Не знаю','Я не знаю.'],['wait','✋','Подождите','Подождите, пожалуйста.'],['repeat','🔁','Повторите','Повторите, пожалуйста.'],['thanks','🙏','Спасибо','Спасибо!']];
+CORE.forEach(([id,e,l,fk])=>sym(id,e,l,{fk,core:1}));
+TIMEW.forEach(([id,e,l,w])=>sym(id,e,l,{fk:'time',core:1,w}));
+ANSW.forEach(([id,e,l,say])=>sym(id,e,l,{fk:'social',answer:1,say}));
+const isCore=id=>!!(SYM[id]&&SYM[id].core);
+
+// Categories (navigation on the first screen)
+[['family','👨‍👩‍👧','Семья'],['feelings','💭','Чувства'],['leisure','🎲','Отдых'],['things','🎒','Вещи'],['actions','🏃','Действия'],['places','🗺️','Места']]
+  .forEach(([id,e,l])=>sym(id,e,l,{fk:'cat',kind:'cat',grp:'none'}));
+
+// Body, symptoms and other clinical symbols (handled by clinician-written hypotheses)
+[['pain','🤕','Боль','noun'],['breath','🫁','Дыхание','noun'],['numb','⚡','Онемение','noun'],['dizzy','💫','Кружится','verb'],['nausea','🤢','Тошнит','verb'],
+ ['swallow','👅','Глотать','verb'],['leg','🦵','Нога','noun'],['arm','💪','Рука','noun'],['head','🧠','Голова','noun'],['belly','🫃','Живот','noun'],
+ ['back','🦴','Спина','noun'],['foot','🦶','Стопа','noun'],['left','⬅️','Слева','desc'],['right','➡️','Справа','desc']
+].forEach(([id,e,l,fk])=>sym(id,e,l,{fk,grp:'body'}));
+[['spill','🫗','Пролилось','verb'],['hotT','🔥','Горячо','desc'],['warm','♨️','Тёплое','desc'],['come','🔜','Придёт?','verb'],['called','📲','Звонил(а)','verb'],['time','🕐','Который час','q']]
+  .forEach(([id,e,l,fk])=>sym(id,e,l,{fk,grp:'other'}));
+
+// Nouns: id, emoji, label, classes, gender, forms nom|acc|gen|dat|ins|prep, freq, extra
+function noun(id,e,l,cls,g,forms,f,o){const person=cls.includes('person');
+  sym(id,e,l,Object.assign({kind:person?'person':'noun',fk:person?'person':'noun',grp:person?'people':(cls.some(c=>c==='drink'||c==='food')?'food':'things'),cls,g,f},o||{}));
+  SYM[id].f=f; SYM[id].fm=F(forms)}
+noun('water','💧','Вода',['drink'],'f','вода|воду|воды|воде|водой|воде',1);
+noun('tea','🍵','Чай',['drink'],'m','чай|чай|чаю|чаю|чаем|чае',.7);
+noun('coffee','☕','Кофе',['drink'],'m','кофе|кофе|кофе|кофе|кофе|кофе',.3);
+noun('juice','🧃','Сок',['drink'],'m','сок|сок|сока|соку|соком|соке',.4);
+noun('milk','🥛','Молоко',['drink'],'n','молоко|молоко|молока|молоку|молоком|молоке',.3);
+noun('compote','🍹','Компот',['drink'],'m','компот|компот|компота|компоту|компотом|компоте',.3);
+noun('food','🍽️','Еда',['food'],'f','еда|еду|еды|еде|едой|еде',.9,{generic:1});
+noun('soup','🍲','Суп',['food'],'m','суп|суп|супа|супу|супом|супе',.5);
+noun('porridge','🥣','Каша',['food'],'f','каша|кашу|каши|каше|кашей|каше',.5);
+noun('bread','🍞','Хлеб',['food'],'m','хлеб|хлеб|хлеба|хлебу|хлебом|хлебе',.4);
+noun('fruit','🍇','Фрукты',['food'],'pl','фрукты|фрукты|фруктов|фруктам|фруктами|фруктах',.4);
+noun('meat','🍖','Мясо',['food'],'n','мясо|мясо|мяса|мясу|мясом|мясе',.3);
+noun('sweets','🍬','Сладкое',['food'],'n','сладкое|сладкое|сладкого|сладкому|сладким|сладком',.3);
+noun('glasses','👓','Очки',['thing'],'pl','очки|очки|очков|очкам|очками|очках',.6);
+noun('phone','📱','Телефон',['thing'],'m','телефон|телефон|телефона|телефону|телефоном|телефоне',.7);
+noun('remote','🎛️','Пульт',['thing'],'m','пульт|пульт|пульта|пульту|пультом|пульте',.4);
+noun('blanket','🧣','Одеяло',['thing'],'n','одеяло|одеяло|одеяла|одеялу|одеялом|одеяле',.4);
+noun('pillow','🛋️','Подушка',['thing'],'f','подушка|подушку|подушки|подушке|подушкой|подушке',.3);
+noun('medicine','💊','Лекарство',['thing'],'n','лекарство|лекарство|лекарства|лекарству|лекарством|лекарстве',.5,{med:1});
+noun('towel','🧺','Полотенце',['thing'],'n','полотенце|полотенце|полотенца|полотенцу|полотенцем|полотенце',.3);
+noun('clothes','🧥','Одежда',['thing'],'f','одежда|одежду|одежды|одежде|одеждой|одежде',.3);
+noun('slippers','🩴','Тапочки',['thing'],'pl','тапочки|тапочки|тапочек|тапочкам|тапочками|тапочках',.3);
+noun('cane','🦯','Трость',['thing'],'f','трость|трость|трости|трости|тростью|трости',.3);
+noun('wheelchair','🦽','Коляска',['thing'],'f','коляска|коляску|коляски|коляске|коляской|коляске',.3);
+noun('diaper','🧷','Подгузник',['thing'],'m','подгузник|подгузник|подгузника|подгузнику|подгузником|подгузнике',.3);
+noun('book','📚','Книга',['readable','thing'],'f','книга|книгу|книги|книге|книгой|книге',.3);
+noun('newspaper','📰','Газета',['readable','thing'],'f','газета|газету|газеты|газете|газетой|газете',.3);
+noun('tv','📺','Телевизор',['screen','device'],'m','телевизор|телевизор|телевизора|телевизору|телевизором|телевизоре',.6);
+noun('light','💡','Свет',['device'],'m','свет|свет|света|свету|светом|свете',.5);
+noun('music','🎵','Музыка',['audio','device'],'f','музыка|музыку|музыки|музыке|музыкой|музыке',.4);
+noun('window','🪟','Окно',['openable'],'n','окно|окно|окна|окну|окном|окне',.5);
+noun('door','🚪','Дверь',['openable'],'f','дверь|дверь|двери|двери|дверью|двери',.3);
+// People
+noun('wife','👩','Жена',['person'],'f','жена|жену|жены|жене|женой|жене',.6,{fam:1});
+noun('husband','👨','Муж',['person'],'m','муж|мужа|мужа|мужу|мужем|муже',.6,{fam:1});
+noun('son','👦','Сын',['person'],'m','сын|сына|сына|сыну|сыном|сыне',.6,{fam:1});
+noun('daughter','👧','Дочь',['person'],'f','дочь|дочь|дочери|дочери|дочерью|дочери',.6,{fam:1});
+noun('grandkids','🧒','Внуки',['person'],'pl','внуки|внуков|внуков|внукам|внуками|внуках',.4,{fam:1});
+noun('mom','👩‍🦳','Мама',['person'],'f','мама|маму|мамы|маме|мамой|маме',.3,{fam:1});
+noun('brother','👱‍♂️','Брат',['person'],'m','брат|брата|брата|брату|братом|брате',.3,{fam:1});
+noun('sister','👱‍♀️','Сестра',['person'],'f','сестра|сестру|сестры|сестре|сестрой|сестре',.3,{fam:1});
+noun('friend','🧑‍🤝‍🧑','Друг',['person'],'m','друг|друга|друга|другу|другом|друге',.3,{fam:1});
+noun('doctor','🩺','Врач',['person'],'m','врач|врача|врача|врачу|врачом|враче',.5);
+noun('nurse','👩‍⚕️','Медсестра',['person'],'f','медсестра|медсестру|медсестры|медсестре|медсестрой|медсестре',.4);
+noun('instructor','🧑‍🏫','Инструктор',['person'],'m','инструктор|инструктора|инструктора|инструктору|инструктором|инструкторе',.4);
+// Places: direction (куда) and location (где)
+function place(id,e,l,dir,loc,f){sym(id,e,l,{kind:'place',fk:'noun',grp:'places',cls:['place'],dir,loc,f})}
+place('home','🏡','Дом','домой','дома',.6); place('outside','🌳','Улица','на улицу','на улице',.6);
+place('toilet','🚽','Туалет','в туалет','в туалете',.9); place('bath','🛁','Ванная','в ванную','в ванной',.4);
+place('shower','🚿','Душ','в душ','в душе',.4); place('kitchen','🍳','Кухня','на кухню','на кухне',.4);
+place('bed','🛏️','Кровать','в кровать','в кровати',.6); place('balcony','🌇','Балкон','на балкон','на балконе',.3);
+place('park','🏞️','Парк','в парк','в парке',.3); place('shop','🛒','Магазин','в магазин','в магазине',.2);
+place('hospital','🏥','Больница','в больницу','в больнице',.3); place('dacha','🏕️','Дача','на дачу','на даче',.2);
+// States (predicates: «мне холодно»)
+function stateW(id,e,l,txt,f,o){sym(id,e,l,Object.assign({kind:'state',fk:'desc',grp:'feelings',txt,f},o||{}))}
+stateW('cold','🥶','Холодно','холодно',.6); stateW('hot','🥵','Жарко','жарко',.5); stateW('sad','😢','Грустно','грустно',.4);
+stateW('happy','😊','Хорошо','хорошо',.4); stateW('fear','😨','Страшно','страшно',.3); stateW('bored','😐','Скучно','скучно',.3);
+stateW('uncomf','😣','Неудобно','неудобно',.4); stateW('unwell','🤒','Плохо','плохо',.6,{med:1}); stateW('hard','😓','Трудно','трудно',.3);
+stateW('lonely','🫥','Одиноко','одиноко',.3); stateW('tired','😩','Устал(а)','',.5,{tired:1});
+// Verbs
+function verb(id,e,l,spec){sym(id,e,l,Object.assign({kind:'verb',fk:'verb',grp:'actions',who:'self',f:.5},spec))}
+verb('drink','🥤','Пить',{inf:'попить',ninf:'пить',imp:'Дайте попить',who:'both',obj:['drink'],c:'gen',nc:'acc',f:1,intent:'REQUEST_DRINK'});
+verb('eat','🍴','Есть',{inf:'поесть',ninf:'есть',imp:'Дайте поесть',who:'both',obj:['food'],c:'gen',nc:'acc',f:.9,intent:'REQUEST_FOOD'});
+verb('sleep','😴','Спать',{inf:'поспать',ninf:'спать',f:.6,bed:1,intent:'REQUEST_REST'});
+verb('lie','🛌','Лечь',{inf:'лечь',place:'dir',places:['bed'],f:.5,bed:1,intent:'REQUEST_POSITION_CHANGE'});
+verb('sit','🪑','Сесть',{inf:'сесть',f:.6,bed:1,intent:'REQUEST_POSITION_CHANGE'});
+verb('stand','🧍','Встать',{inf:'встать',f:.5,bed:1,intent:'REQUEST_POSITION_CHANGE'});
+verb('turn','🔄','Повернуться',{inf:'повернуться',f:.5,bed:1,intent:'REQUEST_POSITION_CHANGE'});
+verb('walk','🚶','Пойти',{inf:'пойти',imp:'Отведите меня',who:'both',place:'dir',f:.6,intent:'REQUEST_ACTIVITY'});
+verb('stroll','🌤️','Погулять',{inf:'погулять',place:'loc',places:['outside','park','balcony','dacha'],f:.4,intent:'REQUEST_ACTIVITY'});
+verb('wash','🧼','Умыться',{inf:'умыться',f:.4,intent:'HYGIENE'});
+verb('dress','👕','Одеться',{inf:'одеться',f:.3,intent:'HYGIENE'});
+verb('rest','😌','Отдохнуть',{inf:'отдохнуть',f:.4,intent:'REQUEST_REST'});
+verb('call','📞','Позвонить',{inf:'позвонить',imp:'Позвоните',who:'both',pers:{c:'dat'},f:.6,intent:'SOCIAL_COMMUNICATION'});
+verb('talk','💬','Поговорить',{inf:'поговорить',pers:{c:'ins',pr:'с'},f:.5,intent:'SOCIAL_COMMUNICATION'});
+verb('see','👀','Увидеть',{inf:'увидеть',pers:{c:'acc'},f:.4,intent:'SOCIAL_COMMUNICATION'});
+verb('callfor','📣','Позвать',{inf:'позвать',imp:'Позовите',who:'other',pers:{c:'acc'},f:.5,intent:'REQUEST_ASSISTANCE'});
+verb('watch','👁️','Смотреть',{inf:'посмотреть',ninf:'смотреть',obj:['screen'],c:'acc',f:.4,intent:'REQUEST_ACTIVITY'});
+verb('listen','👂','Слушать',{inf:'послушать',ninf:'слушать',obj:['audio'],c:'acc',f:.3,intent:'REQUEST_ACTIVITY'});
+verb('read','📖','Читать',{inf:'почитать',ninf:'читать',obj:['readable'],c:'acc',f:.3,intent:'REQUEST_ACTIVITY'});
+verb('give','🫴','Дать',{inf:'дать',imp:'Дайте',who:'other',obj:['thing','readable','drink','food'],c:'acc',oc:{drink:'gen',food:'gen'},pers:{c:'dat'},needObj:1,recip:1,f:.8,intent:'REQUEST_OBJECT'});
+verb('bring','📦','Принести',{inf:'принести',imp:'Принесите',who:'other',obj:['thing','readable','drink','food'],c:'acc',oc:{drink:'gen',food:'gen'},needObj:1,recip:1,f:.5,intent:'REQUEST_OBJECT'});
+verb('turnon','🔆','Включить',{inf:'включить',imp:'Включите',nimp:'Не включайте',who:'other',obj:['device'],c:'acc',needObj:1,f:.5,intent:'REQUEST_ASSISTANCE'});
+verb('turnoff','🌑','Выключить',{inf:'выключить',imp:'Выключите',nimp:'Не выключайте',who:'other',obj:['device'],c:'acc',needObj:1,f:.4,intent:'REQUEST_ASSISTANCE'});
+verb('open','🔓','Открыть',{inf:'открыть',imp:'Откройте',nimp:'Не открывайте',who:'other',obj:['openable'],c:'acc',needObj:1,f:.4,intent:'REQUEST_ASSISTANCE'});
+verb('close','🔒','Закрыть',{inf:'закрыть',imp:'Закройте',nimp:'Не закрывайте',who:'other',obj:['openable'],c:'acc',needObj:1,f:.4,intent:'REQUEST_ASSISTANCE'});
+verb('miss','🥺','Скучаю',{inf:'скучать',p1:'скучаю',p2:'скучаете',pers:{c:'dat',pr:'по'},f:.4,intent:'EXPRESS_EMOTION'});
+verb('love','❤️','Люблю',{inf:'любить',p1:'люблю',p2:'любите',pers:{c:'acc'},obj:['drink','food','audio','readable','screen'],c:'acc',f:.3,intent:'EXPRESS_EMOTION'});
+verb('understand','🤔','Понимаю',{inf:'понимать',p1:'понимаю',p2:'понимаете',f:.5,intent:'SOCIAL_COMMUNICATION'});
+verb('remember','📝','Помню',{inf:'помнить',p1:'помню',p2:'помните',f:.3,intent:'SOCIAL_COMMUNICATION'});
+
+['pain','breath','water','food','toilet','bed','cold','hot','family','feelings','doctor','unwell','leisure','things','actions','places','time']
+  .forEach(id=>SYM[id].entry=true);
+
+// Default verbs: what a lone noun most likely asks for
+const DV={drink:['drink','give'],food:['eat','give'],thing:['give','bring'],readable:['read','give'],device:['turnon','turnoff'],
+  screen:['watch','turnon'],audio:['listen','turnon'],openable:['open','close'],person:['callfor','see']};
+
+/* =====================================================================
+   B. GRAMMAR — builds a Russian sentence from a frame
+   {v: verb, objs: [nouns], p: person, pl: place, st: state} + core words M.
+   Returns [] when the combination does not make sense.
+   ===================================================================== */
+const POSS={m:'мой',f:'моя',n:'моё',pl:'мои'}, NEED={m:'нужен',f:'нужна',n:'нужно',pl:'нужны'};
+const PAST_IRR={'поесть':['поел','поела','поели'],'есть':['ел','ела','ели'],'пойти':['пошёл','пошла','пошли'],'лечь':['лёг','легла','легли'],
+  'сесть':['сел','села','сели'],'принести':['принёс','принесла','принесли']};
+const pastOf=(inf,k)=>PAST_IRR[inf]?PAST_IRR[inf][k]:inf.endsWith('ться')?inf.slice(0,-4)+['лся','лась','лись'][k]:inf.endsWith('ть')?inf.slice(0,-2)+['л','ла','ли'][k]:inf;
+const TIME_IDS=TIMEW.map(t=>t[0]), Q_IDS=['where','when','what','who','why'];
+function fin(s){s=s.replace(/\s+/g,' ').replace(/\s+([,.?!])/g,'$1').replace(/,([.?!])/g,'$1').trim();return s.charAt(0).toUpperCase()+s.slice(1)}
+const compatObj=(v,n)=>!!(v.obj&&SYM[n].cls&&SYM[n].cls.some(c=>v.obj.includes(c)));
+const modsOf=sel=>new Set([...sel].filter(isCore));
+
+function ctxOf(M){
+  const has=k=>M.has(k), T=TIME_IDS.find(has), tw=T?SYM[T].w:'';
+  const live=T&&T!=='yesterday';
+  return {M,has,neg:has('no'),very:has('strong')?'очень ':'',more:has('more'),you:has('you'),T,tw,Q:Q_IDS.find(has),G:settings.g==='f'?1:0,
+    front:s=>live?`${tw} ${s}`:s, end:s=>live?s.replace(/([.?!])$/,` ${tw}$1`):s};
+}
+function realize(fr,M){
+  const c=ctxOf(M);
+  if(fr.v) return clauseV(SYM[fr.v],fr,c);
+  if(fr.st) return (fr.objs.length||fr.p||fr.pl)?[]:clauseS(SYM[fr.st],c);
+  if(fr.objs.length) return fr.pl?[]:clauseN(fr,c);
+  if(fr.p) return fr.pl?[]:clauseP(fr,c);
+  if(fr.pl) return clauseL(SYM[fr.pl],c);
+  return clauseQ(c);
+}
+function clauseV(v,fr,c){
+  const objs=fr.objs||[];
+  if(objs.length&&!objs.every(n=>compatObj(v,n))) return [];
+  if(fr.p&&!v.pers) return []; if(fr.pl&&(!v.place||(v.places&&!v.places.includes(fr.pl)))) return [];
+  const O=objs.filter(n=>!SYM[n].generic).map(n=>{const s=SYM[n];const cs=(c.neg&&v.nc)||(v.oc&&v.oc[s.cls[0]])||v.c||'acc';return s.fm[cs]}).join(' и ');
+  if(v.needObj&&!O) return [];
+  const P=fr.p?((v.pers.pr?v.pers.pr+' ':'')+SYM[fr.p].fm[v.pers.c]):'';
+  const L=fr.pl?SYM[fr.pl][v.place]:'';
+  const tail=[c.more&&O?'ещё '+O:O,P,L].filter(Boolean).join(' ');
+  const inf=c.neg&&v.ninf?v.ninf:v.inf, ne=c.neg?'не ':'';
+  const out=[]; const add=s=>{s=fin(s); if(!out.includes(s)) out.push(s)};
+  if(c.Q){
+    if(v.p1) return [];
+    if(c.Q==='where'){ if(objs.length||fr.p||fr.pl) return []; add(`где можно ${v.inf}?`) }
+    else if(c.Q==='when') add(`когда можно будет ${v.inf} ${tail}?`);
+    else if(c.Q==='what'){ if(objs.length||!v.obj) return []; add(c.end(`что мне ${v.inf} ${[P,L].filter(Boolean).join(' ')}?`)) }
+    else if(c.Q==='who') add(`кто мне поможет ${v.inf} ${tail}?`);
+    else if(c.Q==='why') add(c.neg?`почему мне нельзя ${inf} ${tail}?`:`почему нужно ${v.inf} ${tail}?`);
+    return out;
+  }
+  if(v.p1){ // stative verbs: «я скучаю по сыну», «я не понимаю»
+    if(c.you) add(`вы ${ne}${v.p2} ${tail}?`);
+    else if(c.T==='yesterday') add(`вчера я ${ne}${pastOf(v.inf,c.G)} ${tail}.`);
+    else add(c.front(`я ${c.very}${ne}${v.p1} ${tail}.`));
+    return out;
+  }
+  const imper=()=>{ if(!v.imp) return;
+    if(c.neg){ add(c.end(v.nimp?`${v.nimp} ${tail}.`:`не надо ${v.ninf||v.inf} ${tail}.`)); return }
+    const w=v.imp.split(' '); add(c.end(`${w[0]}, пожалуйста, ${w.slice(1).join(' ')} ${tail}.`)) };
+  const wantF=()=>add(c.front(`я ${c.very}${ne}хочу ${inf} ${tail}.`));
+  if(c.has('help')) add(c.front(`помогите мне, пожалуйста, ${v.inf} ${tail}.`));
+  else if(c.has('can')) add(c.end(c.you?`вы можете ${v.inf} ${tail}?`:c.neg?`мне нельзя ${inf} ${tail}?`:v.who==='other'?`можно ${v.inf} ${tail}?`:`можно мне ${v.inf} ${tail}?`));
+  else if(c.has('need')) add(c.front(c.neg?`мне не нужно ${inf} ${tail}.`:v.who==='other'?`нужно ${v.inf} ${tail}.`:`мне нужно ${v.inf} ${tail}.`));
+  else if(c.has('want')) wantF();
+  else if(c.T==='yesterday'){ if(v.who==='other') add(`вчера ${v.recip?'мне ':''}${ne}${pastOf(inf,2)} ${tail}.`); else add(`вчера я ${ne}${pastOf(inf,c.G)} ${tail}.`) }
+  else if(c.you){ if(v.imp&&v.who!=='self') imper(); else add(c.end(`вы ${ne}хотите ${inf} ${tail}?`)) }
+  else if(c.has('me')) wantF();
+  else if(v.who==='other') imper();
+  else { wantF(); if(v.imp&&!c.neg) imper() }
+  return out;
+}
+function clauseS(s,c){
+  const ne=c.neg?'не ':'';
+  if(c.Q) return [];
+  if(s.tired){ const w=c.G?'устала':'устал';
+    return [fin(c.you?`вы ${ne}устали?`:c.T==='yesterday'?`вчера я ${ne}${w}.`:c.front(`я ${c.very}${ne}${w}.`))] }
+  if(c.you) return [fin(`вам ${ne}${s.txt}?`)];
+  if(c.T==='yesterday') return [fin(`вчера мне было ${c.very}${ne}${s.txt}.`)];
+  return [fin(c.front(`мне ${c.very}${ne}${s.txt}.`))];
+}
+function clauseN(fr,c){
+  const objs=fr.objs, n0=SYM[objs[0]], gg=objs.length>1?'pl':n0.g;
+  const nm=k=>objs.map(n=>SYM[n].fm[k]).join(' и ');
+  const part=()=>objs.map(n=>{const s=SYM[n];return s.fm[s.cls.some(x=>x==='drink'||x==='food')?'gen':'acc']}).join(' и ');
+  if(c.Q){ if(fr.p) return [];
+    if(c.Q==='where') return objs.length>1?[]:[fin(`где ${POSS[n0.g]} ${n0.fm.nom}?`)];
+    if(c.Q==='when') return n0.cls.some(x=>x==='food'||x==='drink')?[fin(`когда будет ${nm('nom')}?`)]:[];
+    if(c.Q==='what') return c.T?[]:[fin(`что с ${nm('ins')}?`)];
+    if(c.Q==='why') return [fin(`почему нет ${nm('gen')}?`)];
+    return [];
+  }
+  if(!fr.p&&!n0.generic){
+    if(c.has('need')) return [fin(c.front(`мне ${c.neg?'не ':''}${NEED[gg]} ${nm('nom')}.`))];
+    if(c.has('can')&&!c.you) return [fin(c.end(`можно мне ${c.more?'ещё ':''}${part()}?`))];
+    if(c.has('want')) return [fin(c.front(c.neg?`я не хочу ${nm('gen')}.`:`я ${c.very}хочу ${c.more?'ещё ':''}${nm('acc')}.`))];
+  }
+  const out=[];
+  for(const cl of n0.cls) for(const dv of (DV[cl]||[])){
+    for(const t of clauseV(SYM[dv],Object.assign({},fr,{v:dv}),c)) if(!out.includes(t)) out.push(t);
+    if(out.length>=2) return out.slice(0,2);
+  }
+  return out;
+}
+function clauseP(fr,c){
+  const s=SYM[fr.p], pl=s.g==='pl';
+  if(c.Q){
+    if(c.Q==='where') return [fin(`где ${s.fam?POSS[s.g]+' ':''}${s.fm.nom}?`)];
+    if(c.Q==='when') return [fin(`когда ${pl?'придут':'придёт'} ${s.fm.nom}?`)];
+    if(c.Q==='what') return [fin(`что с ${s.fm.ins}?`)];
+    if(c.Q==='why') return [fin(`почему не ${pl?'приходят':'приходит'} ${s.fm.nom}?`)];
+    return [];
+  }
+  if(c.T==='yesterday') return [fin(`вчера ${c.neg?'не ':''}${pl?'приходили':s.g==='f'?'приходила':'приходил'} ${s.fm.nom}.`)];
+  const out=[];
+  for(const dv of DV.person) for(const t of clauseV(SYM[dv],Object.assign({},fr,{v:dv}),c)) if(!out.includes(t)) out.push(t);
+  return out.slice(0,2);
+}
+function clauseL(s,c){
+  if(c.Q) return c.Q==='when'?[fin(`когда мы пойдём ${s.dir}?`)]:[];
+  const ne=c.neg?'не ':'';
+  if(c.T==='yesterday') return [fin(`вчера я ${ne}${c.G?'была':'был'} ${s.loc}.`)];
+  if(c.has('help')) return [fin(c.front(`помогите мне, пожалуйста, пойти ${s.dir}.`))];
+  if(c.has('can')) return [fin(c.end(`можно мне ${s.dir}?`))];
+  if(c.has('need')) return [fin(c.front(`мне ${ne}нужно ${s.dir}.`))];
+  if(c.you) return [fin(c.end(`отведите меня, пожалуйста, ${s.dir}.`))];
+  const r=[fin(c.front(`я ${c.very}${ne}хочу ${s.dir}.`))];
+  if(!c.neg&&!c.has('want')&&!c.has('me')) r.push(fin(c.end(`отведите меня, пожалуйста, ${s.dir}.`)));
+  return r;
+}
+function clauseQ(c){
+  const past=c.T==='yesterday';
+  if(c.Q==='where') return [fin('где я?')];
+  if(c.Q==='what') return [fin(c.T?(past?'что было вчера?':`что будет ${c.tw}?`):'что случилось?')];
+  if(c.Q==='who') return [fin(c.T?(past?'кто приходил вчера?':`кто придёт ${c.tw}?`):'кто это?')];
+  if(c.Q==='when') return [fin('когда?')];
+  if(c.Q==='why') return [fin(c.neg?'почему нет?':'почему?')];
+  return [];
+}
+
+/* =====================================================================
+   C. HYPOTHESES — clinician-written ones (fixed wording, medical first)
+   plus grammar frames generated from the lexicon.
+   ===================================================================== */
+const H=[];
+function hyp(id,intent,syms,opt,prior,text,med){H.push({id,intent,syms,opt,prior,text:typeof text==='function'?text:()=>text,med:!!med})}
+const PARTS={leg:{n:'нога',sided:1,w:.3},arm:{n:'рука',sided:1,w:.2},foot:{n:'стопа',sided:1,w:.1},head:{n:'голова',w:.2},belly:{n:'живот',w:.1},back:{n:'спина',w:.1}};
+const ADJ={left:'левая ',right:'правая '};
+for(const [p,d] of Object.entries(PARTS)){
+  const sides=d.sided?[null,'left','right']:[null];
+  for(const s of sides){
+    hyp(`pain_${p}${s?'_'+s:''}`,'EXPRESS_PAIN',['pain',p].concat(s?[s]:[]),['strong'],1.6*d.w/sides.length,
+      sel=>`${sel.has('strong')?'Очень сильно болит':'У меня болит'} ${s?ADJ[s]:''}${d.n}`,true);
+    if(d.sided) hyp(`numb_${p}${s?'_'+s:''}`,'REPORT_SYMPTOM',['numb',p].concat(s?[s]:[]),[],.45*d.w/sides.length,`У меня онемела ${s?ADJ[s]:''}${d.n}`,true);
+  }
+}
+hyp('drink','REQUEST_DRINK',['water'],['drink','want'],1.1,'Я хочу пить');
+hyp('drink_only','REQUEST_DRINK',['drink'],['want','water'],.5,'Я хочу пить');
+hyp('drink_cold','REQUEST_DRINK',['water','cold'],['drink','want'],.25,'Дайте, пожалуйста, холодной воды');
+hyp('drink_warm','REQUEST_DRINK',['water','warm'],['drink','want'],.25,'Дайте, пожалуйста, тёплой воды');
+hyp('drink_more','REQUEST_DRINK',['water','more'],['drink'],.2,'Налейте ещё воды, пожалуйста');
+hyp('tea','REQUEST_DRINK',['tea'],['want','warm','drink'],.3,'Я хочу чаю');
+hyp('wash','HYGIENE',['wash'],['water','want'],.3,'Я хочу умыться');
+hyp('spill','REPORT_EVENT',['water','spill'],[],.15,'Вода пролилась');
+hyp('water_hot','DISCOMFORT',['water','hotT'],[],.12,'Вода слишком горячая');
+hyp('eat','REQUEST_FOOD',['food'],['want'],.7,'Я хочу есть');
+hyp('eat_more','REQUEST_FOOD',['food','more'],[],.2,'Можно ещё, пожалуйста');
+hyp('food_hot','DISCOMFORT',['food','hotT'],[],.12,'Еда слишком горячая');
+hyp('swallow','REPORT_SYMPTOM',['swallow'],['food','water'],.2,'Мне трудно глотать',true);
+hyp('toilet','REQUEST_TOILET',['toilet'],['want','need'],.8,'Мне нужно в туалет');
+hyp('toilet_help','REQUEST_TOILET',['toilet','walk'],['help'],.35,'Помогите мне дойти до туалета');
+hyp('diaper','REQUEST_TOILET',['diaper'],['toilet'],.3,'Нужно поменять подгузник');
+for(const s of [null,'left','right'])
+  hyp(`turn_help${s?'_'+s:''}`,'REQUEST_POSITION_CHANGE',['turn','help'].concat(s?[s]:[]),['bed'],.9/3,
+    `Помогите мне повернуться${s==='left'?' на левый бок':s==='right'?' на правый бок':''}`);
+hyp('turn_self','REQUEST_POSITION_CHANGE',['turn'],['bed','want'],.25,'Я хочу повернуться');
+hyp('sit_help','REQUEST_POSITION_CHANGE',['sit','help'],['bed'],.35,'Помогите мне сесть');
+hyp('stand_help','REQUEST_POSITION_CHANGE',['stand','help'],['bed'],.3,'Помогите мне встать');
+hyp('sleep','REQUEST_REST',['sleep'],['bed','want'],.4,'Я хочу спать');
+hyp('uncomf','DISCOMFORT',['uncomf'],['bed'],.3,sel=>sel.has('bed')?'Мне неудобно лежать':'Мне неудобно');
+hyp('cold','DISCOMFORT',['cold'],[],.5,'Мне холодно');
+hyp('cold_window','REQUEST_ASSISTANCE',['cold','window'],[],.2,'Закройте, пожалуйста, окно');
+hyp('cold_blanket','REQUEST_ASSISTANCE',['cold','blanket'],['bed'],.25,'Укройте меня, пожалуйста');
+hyp('cold_feet','DISCOMFORT',['cold','foot'],[],.12,'У меня замёрзли ноги');
+hyp('hot','DISCOMFORT',['hot'],[],.4,'Мне жарко');
+hyp('hot_window','REQUEST_ASSISTANCE',['hot','window'],[],.2,'Откройте, пожалуйста, окно');
+hyp('breath','REPORT_SYMPTOM',['breath'],['help'],.5,'Мне трудно дышать',true);
+hyp('dizzy','REPORT_SYMPTOM',['dizzy'],['head'],.25,'У меня кружится голова',true);
+hyp('nausea','REPORT_SYMPTOM',['nausea'],[],.2,'Меня тошнит',true);
+hyp('unwell','REPORT_SYMPTOM',['unwell'],[],.35,'Я плохо себя чувствую',true);
+hyp('doctor','REQUEST_ASSISTANCE',['doctor'],['help','unwell'],.3,'Позовите, пожалуйста, врача');
+hyp('help','REQUEST_ASSISTANCE',['help'],[],.5,'Подойдите ко мне, пожалуйста');
+for(const m of ['wife','husband','son','daughter','grandkids']){
+  const f=SYM[m], pl=f.g==='pl';
+  hyp(`called_${m}`,'SOCIAL_COMMUNICATION',['called',m],['family','phone'],.1,`${f.l} мне ${pl?'звонили':f.g==='f'?'звонила':'звонил'}`);
+  hyp(`come_${m}`,'ASK_QUESTION',['come',m],['family'],.12,`Когда ${pl?'придут':'придёт'} ${f.fm.nom}?`);
+}
+hyp('tired','EXPRESS_EMOTION',['tired'],['feelings','bed'],.25,()=>`Я ${settings.g==='f'?'устала':'устал'}, хочу отдохнуть`);
+hyp('time','ASK_QUESTION',['time'],[],.15,'Который час?');
+
+// Grammar frames: every sensible verb × object / person / place pair, plus lone words
+const byKind=k=>Object.values(SYM).filter(s=>s.kind===k);
+const VERBS=byKind('verb'), NOUNS=byKind('noun'), PERS=byKind('person'), PLACES=byKind('place'), STATES=byKind('state');
+const CAT={drink:'water',food:'food',thing:'things',readable:'things',device:'things',screen:'leisure',audio:'leisure',openable:'things',person:'family',place:'places'};
+function addFrame(fr,prior){
+  fr=Object.assign({v:null,objs:[],p:null,pl:null,st:null},fr);
+  const syms=[fr.v,...fr.objs,fr.p,fr.pl,fr.st].filter(Boolean);
+  const opt=new Set();
+  if(fr.v){opt.add('actions'); if(SYM[fr.v].bed) opt.add('bed')}
+  fr.objs.forEach(n=>SYM[n].cls.forEach(c=>CAT[c]&&opt.add(CAT[c])));
+  if(fr.p&&SYM[fr.p].fam) opt.add('family'); if(fr.pl) opt.add('places'); if(fr.st) opt.add('feelings');
+  syms.forEach(s=>opt.delete(s));
+  const intent=fr.v?SYM[fr.v].intent:fr.st?'EXPRESS_EMOTION':fr.p?'SOCIAL_COMMUNICATION':fr.pl?'REQUEST_ACTIVITY':'REQUEST_OBJECT';
+  H.push({id:'f:'+syms.join('+'),intent,syms,opt:[...opt],prior,frame:fr,med:syms.some(s=>SYM[s].med),text:sel=>realize(fr,modsOf(sel))});
+}
+VERBS.forEach(v=>{
+  addFrame({v:v.id},.08*v.f);
+  NOUNS.filter(n=>!n.generic&&compatObj(v,n.id)).forEach(n=>addFrame({v:v.id,objs:[n.id]},.12*v.f*n.f));
+  if(v.pers) PERS.forEach(p=>addFrame({v:v.id,p:p.id},.12*v.f*p.f));
+  if(v.place) PLACES.filter(pl=>!v.places||v.places.includes(pl.id)).forEach(pl=>addFrame({v:v.id,pl:pl.id},.1*v.f*pl.f));
+});
+NOUNS.forEach(n=>addFrame({objs:[n.id]},.1*n.f));
+PERS.forEach(p=>addFrame({p:p.id},.08*p.f));
+PLACES.forEach(pl=>addFrame({pl:pl.id},.1*pl.f));
+STATES.forEach(s=>addFrame({st:s.id},.1*s.f));
+
+/* ---------- personal profile ---------- */
+sym('qmark','❔','?',{fk:'q',answer:1,grp:'none'});
+let pers=store.get('pers',{}), history=store.get('history',[]), custom=store.get('custom',[]), photos=store.get('photos',{});
+let favs=store.get('favs',[]).map(f=>typeof f==='string'?{text:f,icons:[]}:f);
+if(!Array.isArray(history)) history=[]; if(!Array.isArray(custom)) custom=[];
+function loadCustom(c){sym(c.id,c.e,c.l,{entry:true,fk:'noun',grp:'other'});hyp(c.id+'_h','CUSTOM_INTENT',[c.id],[],.6,c.phrase,false)}
+custom.forEach(loadCustom);
+const persW=id=>Math.min(4,1+.6*(pers[id]||0));
+
+/* ---------- state ---------- */
+const state={mode:'patient',sel:[],screen:'build',grp:'actions',rejected:new Set(),pending:null,last:null,engine:false,
+  body:{mode:'pain',region:null},armed:null,choice:[],cgrp:'food',nn:{now:null,next:null},ptext:'',plog:[],pscreen:'home',show:null};
+
+/* =====================================================================
+   D. INTENT POSTERIOR P(I | S, H) — order-independent.
+   Core words never count against a grammar frame; they only change its wording.
+   ===================================================================== */
+const L_OPT=.85, L_MISS=.03;
+function posterior(){
+  const S=state.sel, M=modsOf(S); let Z=0;
+  const out=H.map(h=>{let p=h.prior*persW(h.id), ok=true, texts=null;
+    for(const s of S){ if(h.frame&&isCore(s)) continue; if(h.syms.includes(s)) continue; if(h.opt.includes(s)) p*=L_OPT; else {p*=L_MISS; ok=false} }
+    if(h.frame&&ok){ texts=realize(h.frame,M); if(!texts.length){p*=L_MISS; ok=false} }
+    if(state.rejected.has(h.id)) p*=.15;
+    Z+=p; return {h,p,ok,texts}});
+  out.forEach(o=>o.p/=Z);
+  return out.sort((a,b)=>b.p-a.p);
+}
+const wOf=(h,s)=>h.syms.includes(s)?1:h.opt.includes(s)?.5:0;
+
+/* ---------- Next-symbol ranking: greedy coverage × informativeness × word-role weight ---------- */
+const PINS=['pain','breath'];
+const ROLE={left:.4,right:.4,warm:.45,hotT:.5,family:.5,feelings:.5,leisure:.5,things:.5,actions:.5,places:.5,bed:.7};
+function rank(post0,K){
+  const okm=post0.filter(o=>o.ok); const post=(okm.reduce((a,o)=>a+o.p,0)>.05?okm:post0).slice(0,400);
+  const S=new Set(state.sel), ids=Object.keys(SYM).filter(id=>!S.has(id)&&!SYM[id].core&&!SYM[id].answer), q={};
+  ids.forEach(id=>q[id]=0);
+  for(const {h,p} of post){h.syms.forEach(s=>{if(s in q)q[s]+=p});h.opt.forEach(s=>{if(s in q)q[s]+=.5*p})}
+  const rem=new Map(post.map(o=>[o.h,o.p]));
+  const take=s=>{for(const {h} of post){const w=wOf(h,s); if(w) rem.set(h,rem.get(h)*(1-w))}};
+  const pool=new Set(ids.filter(id=>q[id]>2e-3&&(S.size>0||SYM[id].entry)));
+  const order=[], pinned=new Set();
+  if(S.size===0) for(const p of PINS) if(pool.has(p)){order.push(p);pinned.add(p);pool.delete(p);take(p)}
+  while(pool.size&&order.length<K){let best=null,bs=-1;
+    for(const s of pool){let g=0; for(const {h} of post){const w=wOf(h,s); if(w) g+=rem.get(h)*w}
+      const sc=g*(1-Math.pow(Math.min(q[s],1),3))*(S.size?(ROLE[s]||1):1)+1e-6*q[s]; if(sc>bs){bs=sc;best=s}}
+    order.push(best);pool.delete(best);take(best)}
+  return {relevant:order,q,pinned};
+}
+
+/* ---------- Free sentence from the patient's own words (grammar rules, no hypothesis needed) ---------- */
+function parseSel(){
+  const fr={v:null,objs:[],p:null,pl:null,st:null}; let bad=false, nv=0;
+  for(const s of state.sel){ if(isCore(s)) continue; const k=SYM[s].kind;
+    if(k==='verb'){nv++; fr.v=fr.v||s} else if(k==='noun') fr.objs.push(s)
+    else if(k==='person'){ if(fr.p) bad=true; fr.p=s } else if(k==='place'){ if(fr.pl) bad=true; fr.pl=s }
+    else if(k==='state'){ if(fr.st) bad=true; fr.st=s } else bad=true }
+  if(nv>1) bad=true;
+  return {fr,bad};
+}
+function directParse(){
+  const {fr,bad}=parseSel(); if(bad) return null;
+  const texts=realize(fr,modsOf(state.sel)); if(!texts.length) return null;
+  return {fr,texts,med:[fr.v,...fr.objs,fr.p,fr.pl,fr.st].some(s=>s&&SYM[s].med)};
+}
+
+/* ---------- E. Phrase candidates ---------- */
+function phraseCands(post){
+  const sel=new Set(state.sel), seen=new Set(), out=[];
+  const content=state.sel.filter(s=>!isCore(s)), direct=directParse();
+  const push=(text,hid,med,p,rule)=>{ const k=text&&text.replace(/[.!]$/,''); if(!k||seen.has(k)) return; seen.add(k); out.push({text,hid,med,p,rule:!!rule}) };
+  // The patient's own words come first when no clinician hypothesis uses all of them
+  const covered=post.some(o=>o.ok&&o.p>=.03&&content.every(s=>o.h.syms.includes(s)));
+  if(direct&&(!content.length||(content.length>=2&&!covered))) direct.texts.forEach(t=>push(t,null,direct.med,.5/direct.texts.length,true));
+  for(const o of post){ if(out.length>=3) break; if(!o.ok||o.p<.03) continue;
+    const ts=o.texts||[o.h.text(sel)]; ts.forEach(t=>push(t,o.h.id,o.h.med,o.p/ts.length)) }
+  if(!out.length&&direct) direct.texts.forEach(t=>push(t,null,direct.med,.4/direct.texts.length,true));
+  return out.slice(0,3);
+}
+const literal=()=>state.sel.map(s=>SYM[s].l.toLowerCase().replace('?','')).join(', ');
+const entropy=post=>-post.reduce((a,o)=>a+(o.p>0?o.p*Math.log2(o.p):0),0);
+
+
+
+/* ---------- Speech ---------- */
+function speak(text,slow){
+  try{ if('speechSynthesis' in window){ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text);
+    u.lang='ru-RU'; u.rate=slow?Math.min(settings.rate,.75):settings.rate; speechSynthesis.speak(u) } }catch(e){}
+  if(settings.read!=='none'||state.mode==='partner') toast('🔊 '+text);
+}
+let tt; function toast(m){const t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
+const save=()=>{DB.pers=pers;DB.history=history;DB.favs=favs;DB.settings=settings;DB.custom=custom;DB.photos=photos;
+  if(!persist()&&Object.keys(photos).length) toast('Память браузера заполнена: фото не сохранились')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* =====================================================================
+   F. PROGRESS for the TURA progress tree.
+   Levels are what the patient shows on this device during the day:
+     1 answers yes / no      2 picks from 2–4 pictures offered by the partner
+     3 sends a need with one picture (or body map / feelings scale)
+     4 a phrase from 2 pictures      5 a phrase from 3+ pictures
+   Only confirmed (voiced) messages count. One report per level per day;
+   when the session ends the day's report gets the latest numbers.
+   ===================================================================== */
+const LEVELS=['Отвечает «да / нет»','Выбирает из картинок','Сообщает нужду картинкой','Фраза из 2 картинок','Фраза из 3+ картинок'];
+const todayISO=()=>{const d=new Date(),p=n=>(n<10?'0':'')+n;return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+function prog(){
+  const day=todayISO(); let P=DB.prog;
+  if(!P||typeof P!=='object'||P.day!==day) P=DB.prog={day,max:0,rep:{},yesNo:0,choices:0,phrases:0,symbols:0,maxSymbols:0,medical:0,sos:0,dirty:false};
+  return P;
+}
+function progMetrics(P){
+  return {yesNo:P.yesNo,choices:P.choices,phrases:P.phrases,maxSymbols:P.maxSymbols,
+    avgSymbols:P.phrases?Math.round(P.symbols/P.phrases*10)/10:0,medical:P.medical,sos:P.sos};
+}
+function coreReport(final){
+  if(!(window.TuraCore&&corePt)) return;
+  const P=prog(), lvl=P.max; if(!lvl) return;
+  const data={level:lvl,label:LEVELS[lvl-1],metrics:progMetrics(P)};
+  try{
+    if(!P.rep[lvl]){ if(TuraCore.report('phrase',data)){ P.rep[lvl]=1; P.dirty=false; persist() } return }
+    if(final&&P.dirty){ // refresh today's report for this level instead of adding a second one
+      const p=TuraCore.current(); if(!p) return;
+      const list=TuraCore.reports(p,'phrase');
+      for(let i=list.length-1;i>=0;i--){ const r=list[i];
+        if(r&&r.date===P.day&&r.level===lvl){ r.metrics=data.metrics; r.label=data.label; r.ts=Date.now(); TuraCore.update(p.id,{}); P.dirty=false; persist(); break } }
+    }
+  }catch(e){}
+}
+// kind: 'yesno' | 'choice' | 'phrase' | 'sos';  n = pictures in the phrase
+function track(kind,n,med){
+  const P=prog(); let lvl=0;
+  if(kind==='yesno'){P.yesNo++; lvl=1}
+  else if(kind==='choice'){P.choices++; lvl=2}
+  else if(kind==='phrase'){ n=Math.max(1,n||0); P.phrases++; P.symbols+=n; P.maxSymbols=Math.max(P.maxSymbols,n); if(med) P.medical++; lvl=n>=3?5:n===2?4:3 }
+  else if(kind==='sos') P.sos++;
+  P.dirty=true;
+  if(lvl>P.max){ P.max=lvl; persist(); coreReport(false) } else persist();
+}
+function endSession(){ if(prog().dirty) coreReport(true) }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') endSession() });
+window.addEventListener('pagehide',endSession);
+
+/* ---------- Icons: emoji, or the family's own photo ---------- */
+function ic(x){
+  if(typeof x==='string'&&x.startsWith('e:')) return `<span class="ic">${x.slice(2)}</span>`;
+  const s=SYM[x]; if(!s) return '';
+  return photos[x]?`<span class="ic"><img src="${photos[x]}" alt="${esc(s.l)}"></span>`:`<span class="ic" aria-hidden="true">${s.e}</span>`;
+}
+const strip=(ids,big)=>`<div class="strip${big?' big':''}">${ids.map(ic).join('')}</div>`;
+// A suggested phrase is shown as a row of pictures. Order: question, time, who, modal, negation, action, the rest.
+const ORDER={where:0,when:0,what:0,who:0,why:0,now:1,today:1,tomorrow:1,yesterday:1,later:1,me:2,you:2,want:3,need:3,can:3,help:3,no:4,strong:7,more:7,qmark:9};
+const IMPLIED=[[/^(дайте|налейте)/,'give'],[/^принесите/,'bring'],[/^помогите/,'help'],[/^позовите/,'callfor'],[/^включите/,'turnon'],[/^выключите/,'turnoff'],
+  [/^откройте/,'open'],[/^закройте/,'close'],[/^позвоните/,'call'],[/^отведите/,'walk'],[/^укройте/,'blanket'],[/^я( очень)?( не)? хочу/,'want'],[/^мне( не)? нужн/,'need'],[/^можно/,'can'],[/^(вы|вам) /,'you']];
+function iconsFor(x){
+  if(x.icons&&x.icons.length) return x.icons;
+  if(x.literal) return [...state.sel];
+  const h=x.hid&&H.find(h=>h.id===x.hid);
+  let base=h?h.syms.slice():[];
+  if(!h&&x.rule){const {fr}=parseSel(); base=[fr.v,...fr.objs,fr.p,fr.pl,fr.st].filter(Boolean)}
+  const ids=[...new Set([...base,...state.sel.filter(isCore)])];
+  const t=x.text.toLowerCase();
+  for(const [re,id] of IMPLIED) if(re.test(t)){ if(!ids.includes(id)) ids.unshift(id); break }
+  if(/(^|\s)не\s/.test(t)&&!ids.includes('no')) ids.push('no');
+  if(t.endsWith('?')&&!ids.some(i=>Q_IDS.includes(i))) ids.push('qmark');
+  const b=id=>ORDER[id]!=null?ORDER[id]:SYM[id]&&SYM[id].kind==='verb'?6:8;
+  return ids.map((id,i)=>[id,i]).sort((a,c)=>b(a[0])-b(c[0])||a[1]-c[1]).map(p=>p[0]);
+}
+
+/* ---------- actions ---------- */
+function pick(id){
+  if(settings.preview&&state.armed!==id){ state.armed=id; speak(SYM[id].l); render(); return }  // first tap: listen
+  state.armed=null;
+  if(settings.speakLabels&&!settings.preview) speak(SYM[id].l);
+  state.sel.push(id); state.screen='build'; render();
+}
+function unpick(id){ state.sel=state.sel.filter(s=>s!==id); render() }
+function toggleCore(id){ state.sel.includes(id)?unpick(id):(state.sel.push(id),settings.speakLabels&&speak(SYM[id].l),render()) }
+function reset(){ state.sel=[]; state.rejected.clear(); state.screen='build'; state.armed=null; state.body.region=null; render() }
+// Without reading the patient cannot check a written suggestion, so every suggested phrase is heard and confirmed with 👍.
+function choose(p){ p.icons=iconsFor(p); if(p.med||settings.read==='none'){ state.pending=p; state.screen='confirm'; render(); speak(p.text) } else commit(p) }
+function commit(p){
+  speak(p.text);
+  if(p.hid) pers[p.hid]=(pers[p.hid]||0)+1;   // only confirmed phrases train the profile
+  const icons=p.icons||iconsFor(p);
+  history.unshift({text:p.text,hid:p.hid||null,icons,t:Date.now()}); history=history.slice(0,30); save();
+  track('phrase',state.sel.length,!!p.med);   // body map / feelings scale count as one picture
+  state.last=Object.assign({},p,{icons}); state.sel=[]; state.rejected.clear(); state.screen='spoken'; render();
+}
+function answer(id){ const t=SYM[id].say; speak(t); history.unshift({text:t,hid:null,icons:[id],t:Date.now()}); history=history.slice(0,30); save();
+  if(id==='yes'||id==='nope'||id==='dunno') track('yesno') }
+
+/* ---------- Body map ---------- */
+const REG={head:{n:'голова',g:'f',ins:'головой',ic:'head'},throat:{n:'горло',g:'n',ic:'e:🗣️'},chest:{n:'грудь',g:'f',ic:'e:🫁'},
+  belly:{n:'живот',g:'m',ic:'belly'},back:{n:'спина',g:'f',ins:'спиной',ic:'back'},
+  shoulder:{n:'плечо',g:'n',ins:'плечом',ic:'e:🤷',side:1},arm:{n:'рука',g:'f',ins:'рукой',ic:'arm',side:1},hand:{n:'кисть',g:'f',ins:'кистью',ic:'e:✋',side:1},
+  leg:{n:'нога',g:'f',ins:'ногой',ic:'leg',side:1},knee:{n:'колено',g:'n',ins:'коленом',ic:'e:🦵',side:1},foot:{n:'стопа',g:'f',ins:'стопой',ic:'foot',side:1}};
+const ADJ2={left:{f:'левая',n:'левое',m:'левый',ins:{f:'левой',n:'левым',m:'левым'}},right:{f:'правая',n:'правое',m:'правый',ins:{f:'правой',n:'правым',m:'правым'}}};
+const FACES=[[0,'😀'],[2,'🙂'],[4,'😐'],[6,'🙁'],[8,'😣'],[10,'😭']];
+const regOf=id=>{const m=id.match(/^(\w+?)(L|R)?$/); return {base:m[1],side:m[2]==='L'?'left':m[2]==='R'?'right':null}};
+function bodyPhrase(region,mode,lvl){
+  const {base,side}=regOf(region), r=REG[base], adj=side?ADJ2[side][r.g]+' ':'', icons=[];
+  if(mode==='pain'){
+    icons.push('pain'); if(side) icons.push(side); icons.push(r.ic, 'e:'+FACES.find(f=>f[0]>=lvl)[1]);
+    const how=lvl<=3?'немного ':lvl>=9?'очень сильно ':lvl>=7?'сильно ':'';
+    return {text:lvl===0?`Мне не больно.`:`У меня ${how}болит ${adj}${r.n}. Боль ${lvl} из 10.`,icons,med:true};
+  }
+  if(mode==='numb'){ icons.push('numb'); if(side) icons.push(side); icons.push(r.ic);
+    return {text:`У меня онемел${r.g==='f'?'а':r.g==='n'?'о':''} ${adj}${r.n}.`,icons,med:true} }
+  icons.push('no','e:💪'); if(side) icons.push(side); icons.push(r.ic);
+  return {text:`Я не могу двигать ${side?ADJ2[side].ins[r.g]+' ':''}${r.ins}.`,icons,med:true};
+}
+function figureSVG(){
+  const on=id=>state.body.region===id?' on':'';
+  const P=(id,shape,lab)=>shape.replace('/>',` class="part${on(id)}" data-region="${id}" tabindex="0" role="button" aria-label="${lab}"/>`);
+  return `<svg viewBox="0 0 220 410" role="img" aria-label="Фигура человека: нажмите, где болит">
+  ${P('armL','<rect x="44" y="118" width="22" height="104" rx="11"/>','левая рука')}${P('armR','<rect x="154" y="118" width="22" height="104" rx="11"/>','правая рука')}
+  ${P('legL','<rect x="85" y="210" width="23" height="152" rx="11"/>','левая нога')}${P('legR','<rect x="112" y="210" width="23" height="152" rx="11"/>','правая нога')}
+  ${P('chest','<rect x="82" y="94" width="56" height="58" rx="14"/>','грудь')}${P('belly','<rect x="84" y="152" width="52" height="58" rx="14"/>','живот')}
+  ${P('shoulderL','<circle cx="70" cy="108" r="16"/>','левое плечо')}${P('shoulderR','<circle cx="150" cy="108" r="16"/>','правое плечо')}
+  ${P('throat','<rect x="97" y="74" width="26" height="20" rx="7"/>','горло')}${P('head','<circle cx="110" cy="44" r="30"/>','голова')}
+  ${P('handL','<circle cx="55" cy="236" r="14"/>','левая кисть')}${P('handR','<circle cx="165" cy="236" r="14"/>','правая кисть')}
+  ${P('kneeL','<circle cx="96.5" cy="292" r="12"/>','левое колено')}${P('kneeR','<circle cx="123.5" cy="292" r="12"/>','правое колено')}
+  ${P('footL','<ellipse cx="92" cy="380" rx="19" ry="11"/>','левая стопа')}${P('footR','<ellipse cx="128" cy="380" rx="19" ry="11"/>','правая стопа')}
+  </svg>`;
+}
+
+/* ---------- Room scene: tap the thing you mean ---------- */
+const SCENE=[['outside',15,22],['window',29,31],['light',52,10],['tv',78,22],['toilet',93,44],['clothes',6,52],['bed',19,76],['glasses',35,58],['medicine',47,58],
+  ['water',59,58],['food',71,58],['phone',84,62],['sit',64,87],['slippers',40,88],['family',90,85]];
+
+/* ---------- Feelings scale ---------- */
+const FEEL=[['😄','Я чувствую себя отлично.',0],['🙂','Я чувствую себя хорошо.',2],['😐','Я чувствую себя нормально.',5],['🙁','Я чувствую себя плохо.',8],['😫','Я чувствую себя очень плохо.',10]];
+
+/* ---------- Partner side: libraries ---------- */
+const PQ=[['Хотите пить?',['water','qmark']],['Хотите есть?',['food','qmark']],['Вам больно?',['pain','qmark']],['Хотите в туалет?',['toilet','qmark']],
+  ['Вам холодно?',['cold','qmark']],['Вам жарко?',['hot','qmark']],['Хотите спать?',['sleep','qmark']],['Хотите повернуться?',['turn','bed','qmark']],
+  ['Хотите на улицу?',['walk','outside','qmark']],['Позвать родных?',['callfor','family','qmark']],['Включить телевизор?',['turnon','tv','qmark']],
+  ['Вам плохо?',['unwell','qmark']],['Хотите отдохнуть?',['rest','qmark']],['Вы меня понимаете?',['you','understand','qmark']]];
+const PX=[['Сейчас будем есть.',['now','food']],['Пора принять лекарство.',['now','medicine']],['Сейчас занятие с инструктором.',['now','instructor','e:🏋️']],
+  ['Пойдём гулять.',['walk','outside']],['Скоро придут родные.',['later','family']],['Подождите немного.',['wait','e:⏳']],['Я сейчас вернусь.',['e:🔙','e:⏳']],
+  ['Всё хорошо. Вы дома, вы в безопасности.',['e:😊','home']],['Вам нужно отдохнуть.',['rest','bed']],['Сейчас будем мыться.',['now','shower']],
+  ['Приехал врач.',['doctor','e:🏡']],['Ночь. Пора спать.',['e:🌙','sleep']]];
+const ACT=[['eat','e:🍽️','Еда','еда'],['sleep','e:😴','Сон','сон'],['walk','e:🚶','Прогулка','прогулка'],['ex','e:🏋️','Занятие','занятие'],['wash','e:🧼','Умывание','умывание'],
+  ['shower','e:🚿','Душ','душ'],['med','e:💊','Лекарство','лекарство'],['doc','e:🩺','Врач','врач'],['guests','e:👨‍👩‍👧','Гости','гости'],['tv','e:📺','Телевизор','телевизор'],
+  ['rest','e:😌','Отдых','отдых'],['toilet','e:🚽','Туалет','туалет']];
+const TIPS=['Говорите короткими фразами: одна мысль — одна фраза.','Показывайте картинку и одновременно говорите.','Задавайте вопросы, на которые можно ответить «да» или «нет».',
+  'Ждите ответа 10–15 секунд, не торопите и не договаривайте за человека.','Проверяйте: «Я правильно понял?» — и показывайте 👍 / 👎.','Говорите медленнее, а не громче.'];
+
+/* ---------- Text → pictures (for the partner's own words) ---------- */
+const WORDS=new Map(), PREF=new Map();
+const norm=w=>w.toLowerCase().replace(/ё/g,'е');
+function addW(w,id){w=norm(w); if(!w||WORDS.has(w)) return; WORDS.set(w,id); if(w.length>=5&&!PREF.has(w.slice(0,5))) PREF.set(w.slice(0,5),id)}
+[['хочешь','want'],['хотите','want'],['хочет','want'],['надо','need'],['нужно','need'],['нужен','need'],['нужна','need'],['можно','can'],['не','no'],['нет','nope'],['да','yes'],
+ ['вы','you'],['ты','you'],['вам','you'],['вас','you'],['тебе','you'],['я','me'],['мне','me'],['меня','me'],['помочь','help'],['помогу','help'],['помогите','help'],
+ ['больно','pain'],['болит','pain'],['боль','pain'],['кушать','eat'],['выпить','drink'],['пить','drink'],['гулять','stroll'],['туалет','toilet'],['жарко','hot'],['холодно','cold'],
+ ['спать','sleep'],['лечь','lie'],['лекарство','medicine'],['таблетку','medicine'],['таблетки','medicine'],['укол','medicine'],['занятие','instructor'],['гимнастика','instructor'],
+ ['придет','come'],['приедет','come'],['звонил','called'],['звонила','called'],['домой','home'],['дома','home'],['улицу','outside'],['улице','outside']].forEach(([w,id])=>addW(w,id));
+Object.values(SYM).forEach(s=>{ if(s.hidden||s.kind==='cat'||s.grp==='none') return;
+  s.l.replace(/[?()]/g,' ').split(/\s+/).forEach(w=>addW(w,s.id));
+  if(s.fm) Object.values(s.fm).forEach(w=>addW(w,s.id));
+  ['inf','ninf','p1','p2','txt'].forEach(k=>s[k]&&addW(s[k],s.id));
+  if(s.dir) addW(s.dir.split(' ').pop(),s.id); if(s.loc) addW(s.loc.split(' ').pop(),s.id);
+});
+function textToIcons(text){
+  const out=[]; const ws=norm(text).replace(/[^\p{L}\s?-]/gu,' ').split(/\s+/).filter(Boolean);
+  for(const w of ws){ const id=WORDS.get(w)||(w.length>=5&&PREF.get(w.slice(0,5))); if(id&&out[out.length-1]!==id) out.push(id) }
+  if(text.includes('?')&&!out.some(i=>Q_IDS.includes(i))) out.push('qmark');
+  return out;
+}
+
+/* ---------- full-screen view for the patient (opened by the partner) ---------- */
+function openShow(o){ state.show=Object.assign({picked:null},o); renderShow(); speak(o.say,true) }
+function renderShow(){
+  const el=document.getElementById('show'), s=state.show; el.hidden=!s; if(!s) return;
+  let body='';
+  if(s.kind==='yesno') body=`${strip(s.icons,true)}<div class="yn">
+     <button class="y${s.picked==='yes'?' on':''}" data-yn="yes" aria-label="Да">👍<span class="lb">Да</span></button>
+     <button class="u${s.picked==='dunno'?' on':''}" data-yn="dunno" aria-label="Не знаю">🤷<span class="lb">Не знаю</span></button>
+     <button class="n${s.picked==='nope'?' on':''}" data-yn="nope" aria-label="Нет">👎<span class="lb">Нет</span></button></div>`;
+  else if(s.kind==='choice') body=`<div class="opts">${s.options.map(o=>`<button class="opt${s.picked===o?' on':''}" data-opt="${o}">${ic(o)}<span>${esc(SYM[o].l)}</span></button>`).join('')}</div>`;
+  else if(s.kind==='nownext'){ const a=ACT.find(x=>x[0]===s.now), b=ACT.find(x=>x[0]===s.next);
+    body=`<div class="nnview"><div><span class="k">⏱️</span>${ic(a[1])}<b>Сейчас</b></div><div><span class="k">⏳</span>${ic(b[1])}<b>Потом</b></div></div>
+      <div class="small-actions"><button class="icbtn" data-yn="yes" aria-label="Понятно">👍<span class="lb">Понятно</span></button></div>`; }
+  else body=`${strip(s.icons,true)}<div class="small-actions"><button class="icbtn" data-yn="yes" aria-label="Понятно">👍<span class="lb">Понятно</span></button><button class="icbtn" data-yn="nope" aria-label="Не понятно">👎<span class="lb">Не понятно</span></button></div>`;
+  el.innerHTML=`<button class="close" id="showClose">✕ Закрыть</button>${body}
+    <div class="small-actions"><button class="icbtn" id="showRepeat" aria-label="Повторить">🔁<span class="lb">Повторить</span></button></div>
+    <p class="said">${esc(s.say)}${s.picked?` — <b>ответ: ${esc(s.answerText)}</b>`:''}</p>`;
+}
+function showAnswer(val){
+  const s=state.show; const map={yes:'Да',nope:'Нет',dunno:'Не знаю'};
+  const first=!s.picked;
+  s.picked=val; s.answerText=s.kind==='choice'?SYM[val].l:map[val];
+  speak(s.kind==='choice'?`Я выбираю: ${SYM[val].l}.`:s.kind==='yesno'?s.answerText+'.':s.answerText==='Да'?'Понятно.':'Не понятно.');
+  state.plog.unshift({q:s.say,a:s.answerText,t:Date.now()}); state.plog=state.plog.slice(0,12);
+  if(first){ if(s.kind==='choice') track('choice'); else if(s.kind==='yesno') track('yesno') }
+  renderShow();
+}
+
+/* ---------- render ---------- */
+let lastShown=[];
+const GROUPS=[['actions','Действия'],['food','Еда и питьё'],['things','Вещи'],['people','Люди'],['places','Места'],['feelings','Самочувствие'],['body','Тело'],['other','Другое']];
+function tileHTML(s,extra){const y=SYM[s];return `<button class="tile fk-${y.fk}${extra||''}${state.armed===s?' armed':''}" data-pick="${s}" aria-label="${esc(y.l)}">${ic(s)}<span class="l">${esc(y.l)}</span></button>`}
+function render(){
+  const app=document.getElementById('app');
+  app.className='app read-'+settings.read+(state.mode==='partner'?' partner':'');
+  document.documentElement.style.setProperty('--tile',{M:'112px',L:'136px',XL:'172px'}[settings.size]);
+  document.getElementById('modePatient').setAttribute('aria-pressed',state.mode==='patient');
+  document.getElementById('modePartner').setAttribute('aria-pressed',state.mode==='partner');
+  const P=state.mode==='patient';
+  ['answers','compose','toolbar','nav'].forEach(id=>document.getElementById(id).hidden=!P);
+  const focus=['body','feel','settings'].includes(state.screen);
+  if(!P){ document.getElementById('engine').hidden=true; renderPartner(); renderShow(); return }
+  const post=posterior();
+  renderAnswers(); renderChips(); renderPhrases(post); renderToolbar(); renderStage(post); renderEngine(post); renderShow();
+  if(focus){document.getElementById('compose').hidden=true;document.getElementById('toolbar').hidden=true}
+  if(state.screen==='scene') document.getElementById('toolbar').hidden=true;
+  document.getElementById('btnEngine').setAttribute('aria-pressed',state.engine);
+  document.getElementById('body').classList.toggle('with-engine',state.engine);
+}
+function renderAnswers(){
+  const el=document.getElementById('answers'), hide=['confirm'].includes(state.screen); el.hidden=hide; if(hide) return;
+  el.innerHTML=[['yes','yes'],['dunno','dunno'],['wait','wait'],['nope','nope']].map(([id,c])=>`<button class="ans ${c}" data-answer="${id}" aria-label="${esc(SYM[id].say)}">${ic(id)}<span class="lb">${esc(SYM[id].l)}</span></button>`).join('');
+}
+function renderChips(){
+  const el=document.getElementById('chips');
+  el.innerHTML=state.sel.length?state.sel.map(s=>`<button class="chip" data-un="${s}" aria-label="Убрать: ${esc(SYM[s].l)}">${ic(s)}<span class="lb">${esc(SYM[s].l)}</span><span class="x">✕</span></button>`).join('')
+    :`<span class="placeholder"><span class="ic">👇</span> <span class="lb">Выберите картинку — дальше я подскажу</span></span>`;
+}
+function renderToolbar(){
+  const el=document.getElementById('toolbar');
+  el.hidden=settings.tb==='off'||state.screen==='confirm'; if(el.hidden) return;
+  const b=([id])=>{const y=SYM[id];return `<button class="core fk-${y.fk}" data-core="${id}" aria-pressed="${state.sel.includes(id)}" aria-label="${esc(y.l)}">${ic(id)}<span class="lb">${esc(y.l)}</span></button>`};
+  const a=id=>`<button class="core fk-social" data-answer="${id}" aria-label="${esc(SYM[id].say)}">${ic(id)}<span class="lb">${esc(SYM[id].l)}</span></button>`;
+  el.innerHTML=`<div class="tb-row">${CORE.map(b).join('')}</div>`+
+    (settings.tb==='full'?`<div class="tb-row">${TIMEW.map(b).join('')}<span class="tb-sep" aria-hidden="true"></span>${['repeat','thanks'].map(a).join('')}</div>`:'');
+}
+function phraseRow(x){
+  const icons=iconsFor(x); x.icons=icons;
+  const pics=settings.read==='full'?'':strip(icons.slice(0,settings.read==='none'?5:3));
+  return `<div class="phr-row"><button class="phr" data-phr="${esc(JSON.stringify(x))}" aria-label="${esc(x.text)}">${pics}<span class="tx">${esc(x.text)}</span>${x.med?'<span class="tag">⚕</span>':''}</button>
+    <button class="listen" data-listen="${esc(x.text)}" aria-label="Послушать">🔊</button></div>`;
+}
+// Suggestions are one narrow strip: at most two phrases, shown only when the engine is fairly sure.
+function renderPhrases(post){
+  const el=document.getElementById('phrases');
+  if(settings.sug==='off'||(state.screen!=='build'&&state.screen!=='browse')){el.innerHTML='';return}
+  if(!state.sel.length){ el.innerHTML=''; return }
+  const all=phraseCands(post), m3=all.reduce((a,x)=>a+x.p,0), c=all.slice(0,settings.sugN);
+  el.innerHTML=c.length&&(m3>=.3||state.sel.length>=2||c[0].rule)?c.map(phraseRow).join(''):'';
+}
+function renderStage(post){
+  const st=document.getElementById('stage');
+  if(state.screen==='build'){
+    const n=settings.n, r=rank(post,n);
+    let shown=r.relevant.slice(0,n-1); if(r.relevant.length===n) shown=r.relevant.slice(0,n);
+    lastShown=shown;
+    const content=state.sel.filter(s=>!isCore(s)).length;
+    const q=!state.sel.length?'Что вы хотите сообщить?':content?'Что уточнить?':'О чём?';
+    st.innerHTML=(state.sel.length?'':`<div class="tools">
+        <button class="tool" data-go="body" aria-label="Где болит">${ic('e:🧍')}<span class="lb">Где болит</span></button>
+        <button class="tool" data-go="scene" aria-label="Комната">${ic('e:🏠')}<span class="lb">Комната</span></button>
+        <button class="tool" data-go="feel" aria-label="Самочувствие">${ic('e:😊')}<span class="lb">Самочувствие</span></button></div>`)+
+      `<p class="question">${q}</p><div class="grid">`+shown.map(s=>tileHTML(s,r.pinned.has(s)?' pinned':'')).join('')+
+      `<button class="tile more" id="moreTile" aria-label="Все слова">${ic('e:📚')}<span class="l">Все слова</span></button></div>`;
+  } else if(state.screen==='browse'){
+    const items=Object.values(SYM).filter(s=>s.grp===state.grp&&!state.sel.includes(s.id));
+    st.innerHTML=`<div class="seg" style="margin-bottom:12px">${GROUPS.map(([g,l])=>`<button data-grp="${g}" aria-pressed="${state.grp===g}">${l}</button>`).join('')}</div>
+      <div class="grid small">${items.map(s=>tileHTML(s.id)).join('')||'<p class="note">Здесь пока пусто.</p>'}</div>`;
+  } else if(state.screen==='body'){
+    const b=state.body, reg=b.region&&regOf(b.region);
+    const modes=[['pain','pain','Боль'],['numb','numb','Онемение'],['move','e:🚫','Не двигается']];
+    let side='';
+    if(!b.region) side=`<p class="mirror">${ic('e:👈')} ${ic('e:🧍')}</p>`;
+    else if(b.mode==='pain') side=`<div class="faces">${FACES.map(([k,f])=>`<button class="face" data-lvl="${k}" style="--fc:color-mix(in srgb,var(--nope) ${k*10}%,var(--yes))" aria-label="Боль ${k} из 10">${ic('e:'+f)}${k}</button>`).join('')}</div>`;
+    else if(b.mode==='move'&&!REG[reg.base].ins) side=`<p class="note">Для этой части тела выберите «Боль» или «Онемение».</p>`;
+    else side=`<div class="bigyn"><button class="y" data-bodygo="1" aria-label="Готово">👍</button><button class="n" data-bodyclear="1" aria-label="Не то">👎</button></div>`;
+    st.innerHTML=`<div class="bodywrap"><div class="figure">${figureSVG()}<button class="icbtn" data-region="back" aria-label="Спина" style="${b.region==='back'?'border:3px solid var(--nope)':''}">${ic('back')}<span class="lb">Спина</span></button>
+      <p class="note">Фигура как в зеркале: левая сторона экрана — ваша левая сторона.</p></div>
+      <div class="bodyside"><div class="seg-ic">${modes.map(([m,i,l])=>`<button data-bmode="${m}" aria-pressed="${b.mode===m}" aria-label="${l}">${ic(i)}<span class="lb">${l}</span></button>`).join('')}</div>${side}</div></div>`;
+  } else if(state.screen==='scene'){
+    st.innerHTML=`<div class="scene" role="group" aria-label="Комната"><div class="winframe"></div><div class="table"></div>
+      ${SCENE.map(([id,x,y])=>`<button class="spot" style="left:${x}%;top:${y}%" data-pick="${id}" aria-label="${esc(SYM[id].l)}">${ic(id)}</button>`).join('')}</div>`;
+  } else if(state.screen==='feel'){
+    st.innerHTML=`<div class="panel"><div class="faces" style="grid-template-columns:repeat(5,1fr)">${FEEL.map(([f,t,k],i)=>`<button class="face" data-feel="${i}" style="--fc:color-mix(in srgb,var(--nope) ${k*10}%,var(--yes));min-height:120px" aria-label="${esc(t)}"><span class="ic" style="font-size:52px">${f}</span></button>`).join('')}</div></div>`;
+  } else if(state.screen==='confirm'){
+    const p=state.pending;
+    st.innerHTML=`<div class="panel">${p.med?`<div class="eyebrow med" style="text-align:center">⚕</div>`:''}${strip(p.icons||[],true)}
+      <div class="bigyn"><button class="y" id="cfYes" aria-label="Да, верно">👍</button><button class="n" id="cfNo" aria-label="Нет, не то">👎</button></div>
+      <div class="small-actions"><button class="icbtn" data-listen="${esc(p.text)}" aria-label="Послушать ещё раз">🔁<span class="lb">Ещё раз</span></button></div>
+      <p class="for-partner">Программа предлагает: «${esc(p.text)}». Это ещё не слова пациента — ждём 👍.</p></div>`;
+  } else if(state.screen==='spoken'){
+    const p=state.last, isFav=favs.some(f=>f.text===p.text);
+    st.innerHTML=`<div class="panel">${strip(p.icons||[],true)}<p class="big" style="text-align:center">«${esc(p.text)}»</p>
+      <div class="small-actions"><button class="icbtn" id="spRepeat" aria-label="Повторить">🔁<span class="lb">Повторить</span></button>
+      <button class="icbtn" id="spFav" aria-label="В избранное">${isFav?'★':'⭐'}<span class="lb">${isFav?'В избранном':'В избранное'}</span></button>
+      <button class="icbtn" id="spNew" aria-label="Новое сообщение">➕<span class="lb">Новое</span></button></div></div>`;
+  } else if(state.screen==='favorites'){
+    const row=(f,small)=>`<button class="item" data-say="${esc(f.text)}" data-icons="${esc(JSON.stringify(f.icons||[]))}" aria-label="${esc(f.text)}">${strip(f.icons||[])}<span class="tx">${esc(f.text)}</span><small>${small}</small></button>`;
+    st.innerHTML=`<div class="panel"><div class="eyebrow">⭐ Избранное</div><div class="list">${favs.length?favs.map(f=>row(f,'🔊')).join(''):'<p class="note">Пока пусто. После того как фраза озвучена, нажмите ⭐.</p>'}</div>
+      <div class="eyebrow">🕐 Недавно</div><div class="list">${history.length?history.slice(0,8).map(h=>row(h,new Date(h.t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}))).join(''):'<p class="note">Здесь появятся сказанные фразы.</p>'}</div></div>`;
+  } else if(state.screen==='settings') renderSettings(st);
+}
+function renderSettings(st){
+  const seg=(key,vals)=>`<div class="seg">${vals.map(([v,l])=>`<button data-set="${key}" data-val="${v}" aria-pressed="${String(settings[key])===String(v)}">${l}</button>`).join('')}</div>`;
+  const photoable=Object.values(SYM).filter(s=>['person','noun','place'].includes(s.kind));
+  const P=prog();
+  st.innerHTML=`<div class="panel"><div class="eyebrow">Настройки (для родных и специалиста)</div>
+    ${corePt?`<p class="note">Пациент: <b>${esc(corePt.name||'')}</b>. Сегодня: ${P.max?esc(LEVELS[P.max-1]):'пока нет ответов'} · фраз ${P.phrases}, ответов да/нет ${P.yesNo}, выборов ${P.choices}.</p>`:''}
+    <div class="field"><span class="lbl">Чтение у пациента</span>${seg('read',[['labels','Картинки с подписями'],['none','Только картинки и звук'],['full','Читает свободно']])}</div>
+    <div class="field"><span class="lbl">Подсказки готовых фраз</span>${seg('sug',[['compact','Узкая строка'],['off','Выключить']])}</div>
+    <div class="field"><span class="lbl">Вариантов на экране</span>${seg('n',[[4,'4'],[6,'6'],[8,'8']])}</div>
+    <div class="field"><span class="lbl">Размер кнопок</span>${seg('size',[['M','M'],['L','L'],['XL','XL']])}</div>
+    <div class="field"><span class="lbl">Панель служебных слов</span>${seg('tb',[['full','Полная'],['compact','Только главное'],['off','Скрыть']])}</div>
+    <div class="field"><span class="lbl">Пол пациента — для «устал / устала», «был / была»</span>${seg('g',[['m','Мужской'],['f','Женский']])}</div>
+    <label class="check"><input type="checkbox" id="spk" ${settings.speakLabels?'checked':''}> Озвучивать картинку при нажатии</label>
+    <label class="check"><input type="checkbox" id="prev" ${settings.preview?'checked':''}> Сначала послушать: первое нажатие — звук, второе — выбор</label>
+    <div class="field"><label for="rate">Скорость речи: <span id="rateV">${settings.rate.toFixed(2)}</span></label><input type="range" id="rate" min="0.5" max="1.3" step="0.05" value="${settings.rate}"></div>
+    <div class="eyebrow">Фото вместо значка</div>
+    <p class="note">Фото жены, сына, своей кровати или чашки человек узнаёт лучше, чем рисунок. Фото хранится только в этом браузере.</p>
+    <div class="field"><label for="phSym">Что заменить</label><select id="phSym">${photoable.map(s=>`<option value="${s.id}">${s.e} ${esc(s.l)}${photos[s.id]?' — есть фото':''}</option>`).join('')}</select></div>
+    <div class="field"><label for="phFile">Фотография</label><input type="file" id="phFile" accept="image/*"></div>
+    <div class="row"><button class="btn" id="phDel">Убрать фото</button></div>
+    <div class="eyebrow">Свой символ</div>
+    <div class="field"><label for="cE">Символ (эмодзи)</label><input type="text" id="cE" maxlength="8" placeholder="🐈"></div>
+    <div class="field"><label for="cL">Подпись</label><input type="text" id="cL" maxlength="24" placeholder="Кошка Мурка"></div>
+    <div class="field"><label for="cP">Фраза</label><input type="text" id="cP" maxlength="80" placeholder="Покормите, пожалуйста, Мурку"></div>
+    <div class="row"><button class="btn primary" id="cAdd">Добавить символ</button><button class="btn" id="resetPers">Сбросить обучение</button></div></div>`;
+}
+function renderEngine(post){
+  const el=document.getElementById('engine'); el.hidden=!state.engine; if(!state.engine) return;
+  const sel=new Set(state.sel), M=modsOf(sel);
+  const H2=entropy(post), c=phraseCands(post), m3=c.reduce((a,x)=>a+x.p,0);
+  let cov=0; for(const {h,p} of post){let miss=1; for(const s of lastShown) miss*=1-wOf(h,s); cov+=p*(1-miss)}
+  const content=state.sel.filter(s=>!isCore(s)).length;
+  let strat, llm=false;
+  if(state.screen!=='build') strat='—';
+  else if(!state.sel.length) strat='Старт: инструменты и широкие категории. «Боль» и «Дыхание» закреплены';
+  else if(c.length&&c[0].rule) strat='Свободная фраза по правилам грамматики';
+  else if(!c.length&&content){strat='Набор не объясняется ни гипотезой, ни правилом → «сказать как есть» (кнопка 🔊)';llm=true}
+  else if(m3>=.6) strat='Показать готовую фразу';
+  else if(cov>=.5) strat='Уточнить следующей картинкой';
+  else if(!content) strat='Есть служебные слова, ждём смысловое';
+  else {strat='Высокая неоднозначность → уточнить следующей картинкой';llm=true}
+  const {fr,bad}=parseSel(), dp=directParse();
+  const roles=[]; if(fr.v)roles.push(['Действие',SYM[fr.v].l]); if(fr.objs.length)roles.push(['Предмет',fr.objs.map(n=>SYM[n].l).join(', ')]);
+  if(fr.p)roles.push(['Человек',SYM[fr.p].l]); if(fr.pl)roles.push(['Место',SYM[fr.pl].l]); if(fr.st)roles.push(['Состояние',SYM[fr.st].l]);
+  if(M.size)roles.push(['Служебные',[...M].map(m=>SYM[m].l).join(', ')]);
+  const txt=o=>{const t=o.texts||(o.h.frame?realize(o.h.frame,M):[o.h.text(sel)]);return t[0]||'(не подходит по грамматике)'};
+  const json={selected_symbols:state.sel,intent_candidates:post.filter(o=>o.ok).slice(0,3).map(o=>({intent:o.h.intent,hypothesis:o.h.id,score:+o.p.toFixed(2)})),
+    next_symbols:lastShown,phrase_candidates:c.map(x=>x.text),requires_confirmation:c.some(x=>x.med)||settings.read==='none',ambiguous:llm};
+  el.innerHTML=`<h3>Как думает движок</h3><div class="strategy">${esc(strat)}</div>
+    <dl class="kv"><dt>Словарь</dt><dd>${Object.keys(SYM).length} слов · ${H.length} гипотез</dd><dt>Неопределённость</dt><dd>${H2.toFixed(2)} бит</dd>
+      <dt>Нужная фраза уже на экране</dt><dd>${state.sel.length?Math.round(Math.min(m3,1)*100)+'%':'—'}</dd><dt>Покрытие кнопками</dt><dd>${Math.round(cov*100)}%</dd></dl>
+    <h3>Разбор по правилам грамматики</h3>
+    ${roles.length?`<dl class="kv">${roles.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:'<p class="note">Выберите картинки — здесь появится разбор.</p>'}
+    <p class="llm">Правило даёт: <b>${dp?esc(dp.texts.join(' / ')):bad?'несколько действий — выберите одно':'—'}</b></p>
+    <h3>Топ гипотез P(I | S, H)</h3>
+    <div class="hyps">${post.slice(0,6).map(o=>`<div class="hy"><div class="t"><span>${esc(txt(o))}${o.ok?'':' · <i>не объясняет набор</i>'}</span><span>${(o.p*100).toFixed(1)}%</span></div><div class="bar"><i style="width:${Math.max(1,o.p*100)}%"></i></div></div>`).join('')}</div>
+    <p class="llm">Работает только локальный движок: словарь, грамматика и личная статистика подтверждённых фраз. <b>Интернет и ИИ-сервисы не нужны.</b></p>
+    <h3>Цвета (ключ Фицджеральда)</h3>
+    <div class="legend"><span class="fk-person">Люди</span><span class="fk-verb">Действия</span><span class="fk-noun">Предметы и места</span><span class="fk-desc">Признаки</span><span class="fk-q">Вопросы</span><span class="fk-time">Время</span><span class="fk-neg">Отрицание</span><span class="fk-social">Общение</span></div>
+    <h3>Структурированный ответ (схема ТЗ)</h3><pre>${esc(JSON.stringify(json,null,2))}</pre>`;
+}
+
+/* ---------- partner screens ---------- */
+function renderPartner(){
+  const st=document.getElementById('stage'), back=`<button class="ghost" data-pgo="home">← Меню собеседника</button>`;
+  const ps=state.pscreen;
+  if(ps==='home'){
+    st.innerHTML=`<div class="panel"><div><div class="big" style="font-size:26px">Помочь человеку понять и ответить</div>
+      <p class="note" style="font-size:15px;margin-top:6px">Выберите, что сделать. Экран для пациента откроется крупно, с картинками и голосом.</p></div>
+      <div class="pgrid">
+        <button class="pact" data-pgo="ask">${ic('e:👍')}<b>Вопрос «да / нет»</b><span>Готовые вопросы с картинками</span></button>
+        <button class="pact" data-pgo="choice">${ic('e:🔀')}<b>Дать выбор</b><span>2–4 картинки: чай или сок?</span></button>
+        <button class="pact" data-pgo="explain">${ic('e:📢')}<b>Объяснить</b><span>Что происходит сейчас</span></button>
+        <button class="pact" data-pgo="nownext">${ic('e:⏭️')}<b>Сейчас → потом</b><span>Порядок дня в двух картинках</span></button>
+        <button class="pact" data-pgo="text">${ic('e:⌨️')}<b>Свои слова → картинки</b><span>Напишите фразу, покажем её картинками</span></button>
+      </div>
+      ${state.plog.length?`<div class="eyebrow">Ответы пациента</div><div class="log">${state.plog.map(l=>`<div><span>${esc(l.q)}</span><b>${esc(l.a)}</b></div>`).join('')}</div>`:''}
+      <div class="eyebrow">Как говорить с человеком с афазией</div><ul class="tips">${TIPS.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`;
+  } else if(ps==='ask'){
+    st.innerHTML=`<div class="panel">${back}<div class="eyebrow">Вопрос «да / нет»</div>
+      <div class="list">${PQ.map(([t,i],k)=>`<button class="item" data-pq="${k}">${strip(i)}<span class="tx">${esc(t)}</span><small>Показать</small></button>`).join('')}</div></div>`;
+  } else if(ps==='choice'){
+    const items=Object.values(SYM).filter(s=>s.grp===state.cgrp&&s.kind!=='cat');
+    st.innerHTML=`<div class="panel">${back}<div class="eyebrow">Дать выбор: отметьте 2–4 картинки</div>
+      <div class="picked">${state.choice.map(id=>`<button class="chip" data-cun="${id}">${ic(id)}<span class="lb">${esc(SYM[id].l)}</span><span class="x">✕</span></button>`).join('')||'<span class="note">Пока ничего не выбрано</span>'}</div>
+      <button class="btn primary" id="choiceShow" ${state.choice.length<2?'disabled':''}>Показать пациенту</button>
+      <div class="seg">${GROUPS.filter(g=>g[0]!=='body').map(([g,l])=>`<button data-cgrp="${g}" aria-pressed="${state.cgrp===g}">${l}</button>`).join('')}</div>
+      <div class="grid small">${items.map(s=>`<button class="tile fk-${s.fk}" data-cpick="${s.id}">${ic(s.id)}<span class="l">${esc(s.l)}</span></button>`).join('')}</div></div>`;
+  } else if(ps==='explain'){
+    st.innerHTML=`<div class="panel">${back}<div class="eyebrow">Объяснить, что происходит</div>
+      <div class="list">${PX.map(([t,i],k)=>`<button class="item" data-px="${k}">${strip(i)}<span class="tx">${esc(t)}</span><small>Показать</small></button>`).join('')}</div></div>`;
+  } else if(ps==='nownext'){
+    const col=(slot)=>`<div><h4>${slot==='now'?'⏱️ Сейчас':'⏳ Потом'}</h4><div class="grid">${ACT.map(([id,e,l])=>`<button class="tile${state.nn[slot]===id?' on':''}" data-nn="${slot}:${id}">${ic(e)}<span class="l">${l}</span></button>`).join('')}</div></div>`;
+    st.innerHTML=`<div class="panel">${back}<div class="eyebrow">Сейчас → потом</div><div class="nn">${col('now')}${col('next')}</div>
+      <button class="btn primary" id="nnShow" ${state.nn.now&&state.nn.next?'':'disabled'}>Показать пациенту</button></div>`;
+  } else if(ps==='text'){
+    const icons=textToIcons(state.ptext);
+    st.innerHTML=`<div class="panel">${back}<div class="eyebrow">Свои слова → картинки</div>
+      <div class="field"><label for="ptext">Напишите короткую фразу</label><input type="text" id="ptext" value="${esc(state.ptext)}" placeholder="Хотите чай с хлебом?" autocomplete="off"></div>
+      <div id="ptPreview">${icons.length?strip(icons,false):'<p class="note">Картинки появятся здесь. Пишите просто: «Сын придёт завтра», «Пить хотите?»</p>'}</div>
+      <div class="row"><button class="btn primary wide" id="ptShow" ${icons.length?'':'disabled'}>Показать и сказать</button><button class="btn wide" id="ptAsk" ${icons.length?'':'disabled'}>Спросить «да / нет»</button></div>
+      <p class="note">Слова, которых нет в словаре, пропускаются — голос всё равно прочитает фразу целиком.</p></div>`;
+  }
+}
+
+/* ---------- events ---------- */
+function setMode(m){ state.mode=m; state.pscreen='home'; render() }
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,[data-region]'); if(!t) return;
+  const d=t.dataset;
+  if(d.region){ state.body.region=state.body.region===d.region?null:d.region; if(settings.speakLabels){const r=regOf(d.region),R=REG[r.base];speak((r.side?ADJ2[r.side][R.g]+' ':'')+R.n)} return render() }
+  if(d.pick) return pick(d.pick);
+  if(d.core) return toggleCore(d.core);
+  if(d.answer) return answer(d.answer);
+  if(d.un) return unpick(d.un);
+  if(d.grp){state.grp=d.grp;return render()}
+  if(d.go){state.screen=d.go;return render()}
+  if(d.listen) return speak(d.listen);
+  if(d.phr){const p=JSON.parse(d.phr); return p.literal?commit(p):choose(p)}
+  if(d.say){state.last={text:d.say,icons:JSON.parse(d.icons||'[]')};speak(d.say);state.screen='spoken';return render()}
+  if(d.set){const k=d.set, v=d.val; settings[k]=k==='n'?+v:v; settings.user[k]=1; save(); return render()}
+  if(d.bmode){state.body.mode=d.bmode;return render()}
+  if(d.lvl!=null) return choose(bodyPhrase(state.body.region,'pain',+d.lvl));
+  if(d.bodygo) return choose(bodyPhrase(state.body.region,state.body.mode,0));
+  if(d.bodyclear){state.body.region=null;return render()}
+  if(d.feel!=null){const [f,txt,k]=FEEL[+d.feel]; const p={text:txt,icons:['e:'+f],med:k>=8}; return p.med?choose(p):commit(p)}
+  // partner
+  if(d.pgo){state.pscreen=d.pgo;return render()}
+  if(d.pq!=null){const [q,i]=PQ[+d.pq]; return openShow({kind:'yesno',icons:i,say:q})}
+  if(d.px!=null){const [q,i]=PX[+d.px]; return openShow({kind:'info',icons:i,say:q})}
+  if(d.cgrp){state.cgrp=d.cgrp;return render()}
+  if(d.cpick){ if(!state.choice.includes(d.cpick)&&state.choice.length<4) state.choice.push(d.cpick); return render() }
+  if(d.cun){ state.choice=state.choice.filter(x=>x!==d.cun); return render() }
+  if(d.nn){const [slot,id]=d.nn.split(':'); state.nn[slot]=id; return render()}
+  if(d.yn) return showAnswer(d.yn);
+  if(d.opt) return showAnswer(d.opt);
+  switch(t.id){
+    case 'modePatient': return setMode('patient');
+    case 'modePartner': return setMode('partner');
+    case 'btnClear': case 'navHome': return reset();
+    case 'moreTile': case 'navWords': state.screen='browse'; return render();
+    case 'btnEngine': state.engine=!state.engine; if(state.mode!=='patient') setMode('patient'); return render();
+    case 'btnSettings': if(state.mode!=='patient') state.mode='patient'; state.screen=state.screen==='settings'?'build':'settings'; return render();
+    case 'navFav': state.screen='favorites'; return render();
+    case 'navSos': document.getElementById('sos').hidden=false; track('sos'); return speak('Мне нужна помощь. Подойдите ко мне, пожалуйста.');
+    case 'sosRepeat': return speak('Мне нужна помощь. Подойдите ко мне, пожалуйста.');
+    case 'sosClose': document.getElementById('sos').hidden=true; return;
+    case 'navSpeak':
+      if(state.screen==='spoken'&&state.last) return speak(state.last.text);
+      if(state.sel.length) return speak(literal());   // never voices an unconfirmed suggested phrase
+      return toast('Сначала выберите картинку или фразу');
+    case 'navBack':
+      if(state.screen==='body'&&state.body.region){state.body.region=null;return render()}
+      if(state.screen!=='build'){state.screen='build';return render()}
+      state.sel.pop(); return render();
+    case 'cfYes': return commit(state.pending);
+    case 'cfNo': if(state.pending.hid) state.rejected.add(state.pending.hid); state.screen=state.pending.icons&&state.body.region?'body':'build'; return render();
+    case 'spRepeat': return speak(state.last.text);
+    case 'spFav': {const x=state.last; favs=favs.some(f=>f.text===x.text)?favs.filter(f=>f.text!==x.text):[{text:x.text,icons:x.icons||[]},...favs]; save(); return render()}
+    case 'spNew': return reset();
+    case 'showClose': state.show=null; return render();
+    case 'showRepeat': return speak(state.show.say,true);
+    case 'choiceShow': return openShow({kind:'choice',options:[...state.choice],icons:[...state.choice],say:state.choice.map(id=>SYM[id].l).join(' или ')+'?'});
+    case 'nnShow': {const a=ACT.find(x=>x[0]===state.nn.now), b=ACT.find(x=>x[0]===state.nn.next);
+      return openShow({kind:'nownext',now:a[0],next:b[0],icons:[a[1],b[1]],say:`Сейчас — ${a[3]}. Потом — ${b[3]}.`})}
+    case 'ptShow': return openShow({kind:'info',icons:textToIcons(state.ptext),say:state.ptext});
+    case 'ptAsk': return openShow({kind:'yesno',icons:textToIcons(state.ptext),say:state.ptext});
+    case 'phDel': {const id=document.getElementById('phSym').value; delete photos[id]; save(); toast('Фото убрано'); return render()}
+    case 'cAdd': {const e1=document.getElementById('cE').value.trim()||'⭐', l=document.getElementById('cL').value.trim(), p=document.getElementById('cP').value.trim();
+      if(!l||!p) return toast('Заполните подпись и фразу');
+      const c={id:'u'+Date.now(),e:e1,l,phrase:p}; custom.push(c); loadCustom(c); save(); toast('Символ «'+l+'» добавлен'); state.screen='build'; return render()}
+    case 'resetPers': pers={}; history=[]; save(); toast('Обучение сброшено'); return render();
+  }
+});
+document.addEventListener('keydown',e=>{ const t=e.target; if((e.key==='Enter'||e.key===' ')&&t.dataset&&t.dataset.region&&t.tagName!=='BUTTON'){ e.preventDefault(); t.dispatchEvent(new MouseEvent('click',{bubbles:true})) } });
+document.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='rate'){settings.rate=+e.target.value;settings.user.rate=1;document.getElementById('rateV').textContent=settings.rate.toFixed(2);save()}
+  if(id==='spk'){settings.speakLabels=e.target.checked;settings.user.speakLabels=1;save()}
+  if(id==='prev'){settings.preview=e.target.checked;settings.user.preview=1;save()}
+  if(id==='ptext'){state.ptext=e.target.value; const icons=textToIcons(state.ptext);
+    document.getElementById('ptPreview').innerHTML=icons.length?strip(icons):'<p class="note">Картинки появятся здесь.</p>';
+    document.getElementById('ptShow').disabled=!icons.length; document.getElementById('ptAsk').disabled=!icons.length}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id!=='phFile'||!e.target.files[0]) return;
+  const id=document.getElementById('phSym').value, fr=new FileReader();
+  fr.onload=()=>{ const img=new Image(); img.onload=()=>{ const c=document.createElement('canvas'), k=Math.min(1,240/Math.max(img.width,img.height));
+      c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      photos[id]=c.toDataURL('image/jpeg',.82); save(); toast('Фото добавлено: '+SYM[id].l); render() };
+    img.src=fr.result };
+  fr.readAsDataURL(e.target.files[0]);
+});
+save();   // keeps settings chosen from the shared assessment
+render();
+
+/* ---------- PWA: offline after the first visit ---------- */
+const FRAMED=(()=>{ try{ return window.self!==window.top }catch(e){ return true } })();
+try{ if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'&&document.querySelector('link[rel="manifest"]')) navigator.serviceWorker.register('sw.js').catch(()=>{}) }catch(e){}
+</script>
+
+</body>
+</html>

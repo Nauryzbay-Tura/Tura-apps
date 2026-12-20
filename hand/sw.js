@@ -1,6 +1,6 @@
 /* TURA Кисть — service worker: офлайн-работа и кэш модели распознавания кисти */
-const VERSION = 'hand-0.5';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
+const VERSION = 'hand-0.5-core';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './icon-512-maskable.png', '../core/tura-core.js'];
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'storage.googleapis.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
