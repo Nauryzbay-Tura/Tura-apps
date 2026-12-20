@@ -78,6 +78,8 @@
       { id: 'cbs0', t: 'Без неглекта в быту', d: 'CBS 0 по наблюдению куратора', f: function (c) { return firstDate(c.negCbs.concat(c.as.filter(function (x) { return x.result && x.result.cbs != null; }).map(function (x) { return { date: x.date, total: x.result.cbs }; })), function (x) { return x.total === 0; }); } }
     ] },
     { id: 'vor', t: 'Взор и головокружение', domain: 'vor', nodes: [
+      { id: 'v40', t: 'Темп 40', d: 'VOR×1: 40 поворотов в минуту без усиления симптомов', f: function (c) { return firstDate(c.vorBpm, function (x) { return x.bpm >= 40; }); } },
+      { id: 'v60', t: 'Темп 60', d: 'VOR×1: 60 поворотов в минуту', f: function (c) { return firstDate(c.vorBpm, function (x) { return x.bpm >= 60; }); } },
       { id: 'v80', t: 'Темп 80', d: 'VOR×1: 80 ударов в минуту', f: function (c) { return firstDate(c.vorBpm, function (x) { return x.bpm >= 80; }); } },
       { id: 'v100', t: 'Темп 100', d: 'VOR×1: 100 ударов в минуту', f: function (c) { return firstDate(c.vorBpm, function (x) { return x.bpm >= 100; }); } },
       { id: 'v120', t: 'Темп 120', d: 'VOR×1: 120 ударов в минуту', f: function (c) { return firstDate(c.vorBpm, function (x) { return x.bpm >= 120; }); } },

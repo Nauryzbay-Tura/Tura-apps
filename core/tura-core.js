@@ -103,9 +103,18 @@
     if (n && n.cfg) { n.cfg.patient = p.name; if (p.neglectSide || p.side) n.cfg.side = p.neglectSide || p.side; write('tura_neglect_v0', n); }
     else if (p.neglectSide || p.side) write('tura_neglect_v0', { cfg: { patient: p.name, side: p.neglectSide || p.side } });
     // VOR×1: имя в назначении
-    var v = read('tura_vor1_v0');
-    if (v && v.rx) { v.rx.patient = p.name; write('tura_vor1_v0', v); }
-    else write('tura_vor1_v0', { rx: { patient: p.name }, sessions: [], tests: [] });
+    // VOR×1: имя в назначении. Стартовое назначение по тяжести из оценки ставится, только пока
+    // специалист не сохранил своё назначение и тренировок ещё не было.
+    var v = read('tura_vor1_v0') || { sessions: [], tests: [] };
+    v.rx = v.rx || {};
+    v.rx.patient = p.name;
+    var preset = p.vor && p.vor.preset;
+    var untouched = !v.rx.setAt && !(Array.isArray(v.sessions) && v.sessions.length);
+    if (preset && untouched) {
+      ['bpm', 'maxBpm', 'setSec', 'maxSetSec', 'sets', 'restSec', 'bg', 'size', 'pos', 'dist', 'auto', 'gentle'].forEach(function (k) { v.rx[k] = preset[k]; });
+      v.rx.presetTier = preset.tier;
+    }
+    write('tura_vor1_v0', v);
   }
 
   var api = {

@@ -100,6 +100,8 @@
         { group: 'Головокружение и взор' },
         { id: 'dizzy', t: 'Головокружение', type: 'choice', o: [['stand', 'При вставании'], ['move', 'При поворотах головы и движении'], ['no', 'Нет']], req: true },
         { id: 'nystagmus', t: 'Нистагм, двоение, «плывёт» картинка', type: 'choice', o: [['old', 'С момента инсульта'], ['new', 'Появилось недавно'], ['no', 'Нет']], req: true },
+        { id: 'dizzyScore', t: 'Головокружение после 10 поворотов головы в удобном темпе, 0–10', type: 'num', min: 0, max: 10, req: true, show: function (a) { return (a.dizzy === 'move' || a.nystagmus === 'old') && a.nystagmus !== 'new'; } },
+        { id: 'oscillopsia', t: 'Картинка «прыгает» при ходьбе или поворотах головы?', type: 'choice', o: YN, show: function (a) { return (a.dizzy === 'move' || a.nystagmus === 'old') && a.nystagmus !== 'new'; } },
         { group: 'Память и мышление' },
         { id: 'orientation', t: 'Ориентировка: называет год, месяц и где находится (сколько из 3)', type: 'num', min: 0, max: 3, req: true },
         { id: 'recall', t: 'Мини-Ког: вспомнил слов из 3 через 3 минуты', type: 'num', min: 0, max: 3, show: function (a) { return a.comprehension !== 'poor'; } },
@@ -144,6 +146,12 @@
     return out;
   }
 
+  // Стартовое назначение VOR×1 по тяжести. Темп — поворотов головы в минуту.
+  var VOR_PRESET = {
+    severe: { tier: 'severe', name: 'тяжёлое', bpm: 20, maxBpm: 60, setSec: 20, maxSetSec: 60, sets: 2, restSec: 45, bg: 'plain', size: 'xl', pos: 'sit', dist: 'near', auto: true, gentle: true },
+    moderate: { tier: 'moderate', name: 'умеренное', bpm: 30, maxBpm: 100, setSec: 30, maxSetSec: 60, sets: 2, restSec: 30, bg: 'plain', size: 'l', pos: 'sit', dist: 'near', auto: true, gentle: true },
+    mild: { tier: 'mild', name: 'лёгкое', bpm: 40, maxBpm: 140, setSec: 30, maxSetSec: 90, sets: 2, restSec: 30, bg: 'plain', size: 'l', pos: 'sit', dist: 'near', auto: true, gentle: false }
+  };
   var BAND = [[100, 'Независим'], [91, 'Лёгкая зависимость'], [61, 'Умеренная зависимость'], [21, 'Выраженная зависимость'], [0, 'Полная зависимость']];
   var M_NAME = { 1: 'М1 · Лежит', 2: 'М2 · Сидит с помощью', 3: 'М3 · Встаёт с опорой', 4: 'М4 · Ходит с опорой', 5: 'М5 · Ходит сам' };
   var R_NAME = { 1: 'Р1 · Рука не двигается', 2: 'Р2 · Плечо и локоть', 3: 'Р3 · Есть захват', 4: 'Р4 · Помогает в быту' };
@@ -242,7 +250,15 @@
     if (compr !== 'ok') { flag('yellow', 'Трудности с пониманием', 'Одна короткая просьба за раз, сначала показать.'); r.modifiers.push('Трудности с пониманием: одна короткая просьба, сначала показать жестом.'); }
 
     var vorOn = a.dizzy === 'move' || a.nystagmus === 'old';
-    dom('vor', vorOn && a.nystagmus !== 'new', vorOn ? 1 : 0, vorOn ? 2 : 0, a.nystagmus === 'new' ? 'Новые симптомы: сначала осмотр врача' : vorOn ? (a.dizzy === 'move' ? 'Головокружение при движениях головы' : 'Нистагм или двоение с момента инсульта') : 'Нет головокружения при движениях');
+    // Тяжесть для VOR×1: определяет стартовый темп, потолок и бережный режим
+    var dz = num(a.dizzyScore), tier = null;
+    if (vorOn) {
+      if ((dz != null && dz >= 7) || Mreal <= 2 || (a.oscillopsia === 'yes' && balance === 'high')) tier = 'severe';
+      else if ((dz != null && dz >= 4) || a.oscillopsia === 'yes' || balance === 'high') tier = 'moderate';
+      else tier = 'mild';
+    }
+    r.vor = { tier: tier, dizzyScore: dz, preset: tier ? VOR_PRESET[tier] : null };
+    dom('vor', vorOn && a.nystagmus !== 'new', vorOn ? 1 : 0, tier === 'severe' ? 3 : vorOn ? 2 : 0, a.nystagmus === 'new' ? 'Новые симптомы: сначала осмотр врача' : vorOn ? (a.dizzy === 'move' ? 'Головокружение при движениях головы' : 'Нистагм или двоение с момента инсульта') : 'Нет головокружения при движениях');
     if (vorOn) { flag('yellow', 'Головокружение или нистагм', 'Без резких поворотов головы в других упражнениях.'); r.modifiers.push('Головокружение при движении: без поворотов головы и смены темпа в упражнениях на ходьбу.'); }
     if (a.dizzy === 'stand') { flag('yellow', 'Головокружение при вставании', 'Посидеть 1–2 минуты перед вставанием, проверить давление.'); r.modifiers.push('Головокружение при вставании: посидеть 1–2 минуты перед тем, как встать.'); }
 
@@ -279,12 +295,12 @@
       name: (a.name || '').trim() || 'Пациент', sex: a.sex || null, age: num(a.age), side: side, neglectSide: side,
       strokeType: a.strokeType || null, strokeDate: a.strokeDate || null, courseStart: a.courseStart || null,
       heightCm: num(a.heightCm), weightKg: num(a.weightKg), conditions: Array.isArray(a.conditions) ? a.conditions : [],
-      dysphagia: a.choking === 'yes', handStage: r.handStage, speech: r.speech, cog: r.cog, face: { grade: r.face.grade }, faceSide: side
+      dysphagia: a.choking === 'yes', handStage: r.handStage, speech: r.speech, cog: r.cog, face: { grade: r.face.grade }, faceSide: side, vor: r.vor
     };
   }
 
   root.TuraAssessment = {
-    SECTIONS: SECTIONS, ITEMS: ITEMS, BARTHEL: BARTHEL, ROUTE: ROUTE, M_NAME: M_NAME, R_NAME: R_NAME, HAND_STAGE: HAND_STAGE, BAND: BAND,
+    SECTIONS: SECTIONS, ITEMS: ITEMS, VOR_PRESET: VOR_PRESET, BARTHEL: BARTHEL, ROUTE: ROUTE, M_NAME: M_NAME, R_NAME: R_NAME, HAND_STAGE: HAND_STAGE, BAND: BAND,
     visible: visible, missing: missing, compute: compute, profilePatch: profilePatch
   };
 })(typeof window !== 'undefined' ? window : this);
