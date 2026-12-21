@@ -334,6 +334,8 @@ input[type="text"],input[type="number"],input[type="date"],select{border:1px sol
 <input type="file" id="file-rec" accept="video/*" capture="environment" hidden>
 <input type="file" id="file-pick" accept="video/*" hidden>
 
+<script src="../core/tura-core.js"></script>
+<script>/* общий профиль TURA: выбрать пациента из ?pt= и передать имя и сторону */ try { if (window.TuraCore) TuraCore.attach('motion'); } catch (e) { }</script>
 <script type="module">
 // ================== Утилиты ==================
 const $ = (s, r = document) => r.querySelector(s);

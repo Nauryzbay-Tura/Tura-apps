@@ -193,13 +193,15 @@ textarea.paste{width:100%;min-height:110px;border-radius:14px;border:1.5px solid
 <body>
 <div id="app"></div>
 
+<script src="../core/tura-core.js"></script>
+<script>/* общий профиль TURA: выбрать пациента из ?pt= и передать имя и сторону */ try { if (window.TuraCore) TuraCore.attach('vor'); } catch (e) { }</script>
 <script>
 /* ===================== TURA · VOR×1 — прототип V0 ===================== */
 const KEY = 'tura_vor1_v0';
 const DEFAULT_RX = {
   patient:'', specialist:'', dir:'h', bpm:60, maxBpm:160, setSec:30, maxSetSec:90,
   sets:2, restSec:30, perDay:3, bg:'plain', pos:'sit', dist:'near', sym:'digits', size:'l',
-  auto:true, fb:true, lastStep:null, setAt:null
+  auto:true, fb:true, gentle:false, lastStep:null, setAt:null
 };
 const L = {
   dir:{h:'Горизонтально', v:'Вертикально'},
@@ -520,7 +522,7 @@ function reportText(){
     out.push(`Последние ${r.length}: головокружение в среднем ${avg('pre')} → ${avg('post')} (0–10); цель чёткая в ${clear}% подходов; остановлено: ${r.filter(s => s.stopped).length}`);
   }
   out.push(`Текущий уровень: ${L.dirShort[rx.dir].toLowerCase()}, ${rx.bpm} уд/мин, ${rx.sets} × ${durLabel(rx.setSec)}, отдых ${rx.restSec} с, фон — ${L.bg[rx.bg].toLowerCase()}, ${L.pos[rx.pos].toLowerCase()}, ${L.sym[rx.sym].toLowerCase()}, ${L.dist[rx.dist]}`);
-  out.push(`Потолок: ${rx.maxBpm} уд/мин, ${durLabel(rx.maxSetSec)}; автопрогрессия: ${rx.auto ? 'вкл' : 'выкл'}`);
+  out.push(`Потолок: ${rx.maxBpm} уд/мин, ${durLabel(rx.maxSetSec)}; автопрогрессия: ${rx.auto ? 'вкл' : 'выкл'}${rx.gentle ? ', бережный режим' : ''}`);
   const tests = DB.tests || [];
   if(tests.length){
     out.push('', 'Тест стабилизации взора (камера, экспериментально):');
@@ -565,7 +567,7 @@ function renderRx(){
     </div>
     <div class="card"><h2>Упражнение</h2>
       ${seg('dir', 'Направление', L.dir)}
-      <button class="btn btn-s" data-a="presetSoft">Мягкий старт — для выраженного нистагма<small>20 поворотов в минуту (3 с на поворот), 2 × 20 с, крупная цель</small></button>
+      <button class="btn btn-s" data-a="presetSoft">Мягкий старт — для выраженного нистагма<small>20 поворотов в минуту (3 с на поворот), 2 × 20 с, крупная цель, потолок 60, бережный режим</small></button>
       <div style="height:16px"></div>
       ${stepper('bpm', 'Темп — поворотов в минуту', 'Один сигнал = один поворот. Обычно начинают с 40–60; при выраженном нистагме и сильной осциллопсии — с 20–30.')}
       ${stepper('setSec', 'Длительность подхода')}
@@ -585,6 +587,8 @@ function renderRx(){
     </div>
     <div class="card"><h2>Автопрогрессия</h2>
       <button class="switch ${D.auto ? 'on' : ''}" data-a="toggleAuto"><span><b>Повышать нагрузку автоматически</b><br><span class="sub">После 2 хороших тренировок подряд: +5 уд/мин (ниже 60) или +10 уд/мин, по очереди с +15 с, не чаще раза в день. При плохой переносимости — шаг назад.</span></span><span class="knob"></span></button>
+      <div style="height:10px"></div>
+      <button class="switch ${D.gentle ? 'on' : ''}" data-a="toggleGentle"><span><b>Бережный режим</b><br><span class="sub">Для тяжёлых пациентов: шаг вверх только после 3 спокойных тренировок минимум за 2 дня (головокружение после ≤4, прирост ≤1). Сначала длиннее подход до 60 с, потом темп +5. Шаг назад уже при приросте головокружения на 2 балла.</span></span><span class="knob"></span></button>
       <div style="height:16px"></div>
       ${stepper('maxBpm', 'Потолок темпа')}
       ${stepper('maxSetSec', 'Потолок длительности')}
@@ -1393,8 +1397,34 @@ const worst = s => s.clarity.length ? Math.max(...s.clarity) : -1;
 const clarityWord = s => s.clarity.length ? L.clarity[worst(s)] : 'подходы не завершены';
 const ampOK = s => !s.cam || !s.cam.n || s.cam.amp >= 15;
 const isGood = s => !s.stopped && s.setsDone === s.setsPlanned && s.post < 7 && (s.post - s.pre) <= 2 && worst(s) === 0 && ampOK(s);
+// Бережный режим для тяжёлых пациентов: нагрузка растёт только после трёх спокойных тренировок
+// (головокружение после не выше 4 и выросло не больше чем на 1, цель чёткая) минимум за два разных дня;
+// сначала удлиняется подход, потом темп на +5; при любом заметном усилении симптомов — шаг назад.
+const isCalm = s => isGood(s) && s.post <= 4 && (s.post - s.pre) <= 1;
+function recommendGentle(cur){
+  const rx = DB.rx, d = cur.post - cur.pre, w = worst(cur), why = [];
+  if(cur.stopped) why.push('тренировку остановили из-за самочувствия');
+  if(cur.post >= 5) why.push(`после занятия головокружение ${cur.post} из 10`);
+  if(d >= 2) why.push(`головокружение усилилось на ${balls(d)}`);
+  if(w === 2) why.push(`${L.one[cur.sym]} часто расплывалась`);
+  if(why.length){
+    const prev = DB.sessions[DB.sessions.length - 1];
+    return {code:'down', why, twice: !!(prev && prev.rec === 'down')};
+  }
+  if(!ampOK(cur)) return {code:'keep', sub:'small'};
+  if(!isCalm(cur)) return {code:'keep', sub: cur.setsDone < cur.setsPlanned ? 'short' : 'adapt'};
+  const same = s => s.bpm === cur.bpm && s.setSec === cur.setSec && s.dir === cur.dir && s.bg === cur.bg && s.pos === cur.pos;
+  const run = [cur];
+  for(let i = DB.sessions.length - 1; i >= 0 && run.length < 3; i--){ const s = DB.sessions[i]; if(!same(s) || !isCalm(s)) break; run.push(s); }
+  const days = new Set(run.map(s => dayKey(s.ts))).size;
+  if(run.length < 3 || days < 2) return {code:'keep', sub:'gentle', left:Math.max(0, 3 - run.length), days};
+  if(rx.bpm >= rx.maxBpm && rx.setSec >= rx.maxSetSec) return {code:'max'};
+  if(todaySessions().some(s => s.rec === 'up' && s.change && s.change.applied)) return {code:'keep', sub:'day'};
+  return {code:'up'};
+}
 
 function recommend(cur){
+  if(DB.rx.gentle) return recommendGentle(cur);
   const rx = DB.rx, d = cur.post - cur.pre, w = worst(cur), why = [];
   if(cur.stopped) why.push('тренировку остановили из-за самочувствия');
   if(cur.post >= 7) why.push('после занятия сильное головокружение');
@@ -1418,6 +1448,18 @@ function recommend(cur){
 function planChange(code){
   const rx = DB.rx, from = {bpm:rx.bpm, setSec:rx.setSec}, to = {...from};
   let step = rx.lastStep;
+  if(rx.gentle){
+    // бережно: сначала длительность подхода до 60 с, затем темп по 5; вниз — темп −5, на 20 — короче подход
+    if(code === 'up'){
+      const durCap = Math.min(rx.maxSetSec, 60);
+      if(rx.setSec < durCap){ to.setSec = Math.min(durCap, rx.setSec + 10); step = 'dur'; }
+      else if(rx.bpm < rx.maxBpm){ to.bpm = Math.min(rx.maxBpm, rx.bpm + 5); step = 'bpm'; }
+      else { to.setSec = Math.min(rx.maxSetSec, rx.setSec + 10); step = 'dur'; }
+    } else if(code === 'down'){
+      if(rx.bpm > 20) to.bpm = Math.max(20, rx.bpm - 5); else to.setSec = Math.max(15, rx.setSec - 10);
+    }
+    return {from, to, step, prevStep:rx.lastStep};
+  }
   if(code === 'up'){
     const canB = rx.bpm < rx.maxBpm, canD = rx.setSec < rx.maxSetSec;
     if(canB && (!canD || rx.lastStep !== 'bpm')){ to.bpm = Math.min(rx.maxBpm, rx.bpm + (rx.bpm < 60 ? 5 : 10)); step = 'bpm'; }
@@ -1452,7 +1494,7 @@ function finishSession(){
   cur.rec = rec.code;
   if(rec.code === 'up' || rec.code === 'down'){
     const ch = planChange(rec.code);
-    if(S.slowedFrom){ ch.to.bpm = Math.min(ch.to.bpm, r.bpm); ch.to.setSec = DB.rx.setSec; }
+    if(S.slowedFrom){ ch.to.bpm = Math.min(ch.to.bpm, r.bpm); ch.to.setSec = DB.rx.gentle ? Math.min(ch.to.setSec, DB.rx.setSec) : DB.rx.setSec; }
     cur.change = {from:ch.from, to:ch.to, prevStep:ch.prevStep, applied:false};
     if(DB.rx.auto){
       DB.rx.bpm = ch.to.bpm; DB.rx.setSec = ch.to.setSec;
@@ -1461,6 +1503,7 @@ function finishSession(){
     }
   }
   DB.sessions.push(cur); save(); clearDraft(); askPersist();
+  try{ if(window.TuraCore) TuraCore.report('vor', {level:DB.rx.bpm, label:DB.rx.bpm + ' уд/мин' + (DB.rx.gentle ? ', бережно' : ''), metrics:{bpm:cur.bpm, setSec:cur.setSec, pre:cur.pre, post:cur.post, rec:rec.code, gentle:!!DB.rx.gentle}}); }catch(e){}
   S.result = {cur, rec};
   S.step = 'summary'; render();
 }
@@ -1481,10 +1524,13 @@ function renderSummary(){
   const {cur, rec} = S.result, d = cur.post - cur.pre;
   let box = '';
   const ch = cur.change;
-  if(rec.code === 'up'){
+  if(rec.code === 'up' && DB.rx.gentle){
+    box = `<div class="note ok"><b>Три спокойные тренировки за два дня</b>${ch.applied ? `Со следующей тренировки: ${changeText(ch)}.` : `Рекомендация для специалиста: ${changeText(ch)}.`}</div>`;
+  } else if(rec.code === 'up'){
     box = `<div class="note ok"><b>Отлично — два хороших результата подряд</b>${ch.applied ? `Со следующей тренировки: ${changeText(ch)}.` : `Рекомендация для специалиста: ${changeText(ch)}.`}</div>`;
   } else if(rec.code === 'down'){
     box = `<div class="note warn"><b>Нагрузка была великовата</b>${rec.why.join('; ')}. ${ch.applied ? `Немного облегчаем: ${changeText(ch)}.` : `Рекомендация для специалиста: ${changeText(ch)}.`}</div>`;
+    if(rec.twice) box += `<div class="note danger"><b>Второй раз подряд тяжело</b>Сделайте перерыв до завтра и покажите дневник специалисту TURA: возможно, упражнение пока рано делать в этом объёме.</div>`;
   } else if(rec.code === 'max'){
     box = `<div class="note info"><b>Достигнут потолок назначения</b>Покажите дневник специалисту TURA — он решит, как усложнить упражнение: фон, положение стоя или вертикальные движения.</div>`;
   } else {
@@ -1492,7 +1538,8 @@ function renderSummary(){
                day:'Хороший результат. Сегодня нагрузку уже повышали — следующий шаг не раньше завтра.',
                short:'Выполнены не все подходы — уровень оставляем прежним.',
                small:`Камера показала маленькие повороты головы (${cur.cam ? cur.cam.amp : '—'}°). Поворачивайте шире — примерно на 20° в каждую сторону; тогда нагрузку можно будет повышать.`,
-               adapt:'Оставляем текущий уровень: организм ещё привыкает. Это нормальная часть процесса.'}[rec.sub];
+               adapt:'Оставляем текущий уровень: организм ещё привыкает. Это нормальная часть процесса.',
+               gentle:`Хорошо и спокойно. Бережный режим: нагрузка вырастет после трёх таких тренировок подряд минимум за два разных дня${rec.left ? ` (осталось ${rec.left})` : ''}.`}[rec.sub];
     box = `<div class="note info"><b>Уровень без изменений</b>${t}</div>`;
   }
   const warn = (cur.post >= 7 || d >= 4) ? `<div class="note danger">Если головокружение не проходит за 20 минут — сообщите специалисту TURA. При внезапных новых симптомах звоните 103 (или 112).</div>` : '';
@@ -1595,13 +1642,13 @@ function renderPin(){
 }
 
 /* ---------- назначение по ссылке / QR ---------- */
-const RX_KEYS = {dir:'d', bpm:'b', maxBpm:'B', setSec:'s', maxSetSec:'S', sets:'n', restSec:'r', perDay:'p', bg:'g', pos:'o', dist:'i', sym:'y', size:'z', auto:'a', fb:'f', patient:'P', specialist:'N'};
+const RX_KEYS = {dir:'d', bpm:'b', maxBpm:'B', setSec:'s', maxSetSec:'S', sets:'n', restSec:'r', perDay:'p', bg:'g', pos:'o', dist:'i', sym:'y', size:'z', auto:'a', fb:'f', gentle:'G', patient:'P', specialist:'N'};
 let pendingRx = null, incomingUrl = null;
 const b64u = str => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = str => decodeURIComponent(escape(atob(str.replace(/-/g, '+').replace(/_/g, '/'))));
 function rxLink(rx){
   const o = {};
-  for(const [k, short] of Object.entries(RX_KEYS)){ const v = rx[k]; if(v === '' || v == null) continue; o[short] = (k === 'auto' || k === 'fb') ? (v ? 1 : 0) : v; }
+  for(const [k, short] of Object.entries(RX_KEYS)){ const v = rx[k]; if(v === '' || v == null) continue; o[short] = (k === 'auto' || k === 'fb' || k === 'gentle') ? (v ? 1 : 0) : v; }
   if(DB.pinHash) o.h = DB.pinHash;
   o.t = Math.round(Date.now() / 1000);
   return location.origin + location.pathname + '#rx=' + b64u(JSON.stringify(o));
@@ -1615,7 +1662,7 @@ function parseRxLink(text){
       if(!(short in o)) continue;
       const v = o[short];
       if(STEP[k]){ const n = Math.round(+v); if(isFinite(n)) r[k] = Math.max(STEP[k].min, Math.min(STEP[k].max, n)); }
-      else if(k === 'auto' || k === 'fb') r[k] = !!v;
+      else if(k === 'auto' || k === 'fb' || k === 'gentle') r[k] = !!v;
       else if(k === 'patient' || k === 'specialist'){ if(typeof v === 'string') r[k] = v.slice(0, 60); }
       else { const opts = {dir:L.dir, bg:L.bg, pos:L.pos, dist:L.dist, sym:L.sym, size:L.size}[k]; if(opts && v in opts) r[k] = v; }
     }
@@ -1820,7 +1867,7 @@ const A = {
     resumeRun();
   },
   presetSoft:() => {
-    Object.assign(D, {bpm:20, maxBpm:Math.max(60, D.maxBpm < 60 ? 60 : Math.min(D.maxBpm, 100)), setSec:20, sets:2, restSec:45, bg:'plain', size:'xl', auto:true});
+    Object.assign(D, {bpm:20, maxBpm:60, setSec:20, maxSetSec:60, sets:2, restSec:45, bg:'plain', size:'xl', pos:'sit', auto:true, gentle:true});
     const y = window.scrollY; renderRx(); window.scrollTo(0, y); toast('Мягкий старт выбран — нажмите «Сохранить назначение»');
   },
   wipeDiary:() => {
@@ -1861,6 +1908,7 @@ const A = {
     const o = document.getElementById('o_' + k); if(o) o.innerHTML = stepVal(k);
   },
   toggleAuto:el => { D.auto = !D.auto; el.classList.toggle('on', D.auto); },
+  toggleGentle:el => { D.gentle = !D.gentle; el.classList.toggle('on', D.gentle); },
   toggleFb:el => { D.fb = D.fb === false; el.classList.toggle('on', D.fb); },
   saveRx:async () => { if(!(await commitRx())) return; D = null; toast('Назначение сохранено'); view = 'home'; render(); },
   resetRx:() => { D = {...DEFAULT_RX, patient:D.patient, specialist:D.specialist}; renderRx(); toast('Стартовые параметры — сохраните, чтобы применить'); },

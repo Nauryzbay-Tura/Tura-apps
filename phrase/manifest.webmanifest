@@ -1,0 +1,17 @@
+{
+  "name": "TURA Smart Phrase",
+  "short_name": "Smart Phrase",
+  "description": "Общение при афазии: картинки с подписями и голосом, подсказки готовых фраз, да / нет, карта тела, комната и режим собеседника. TURA, Астана.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#EDF1EE",
+  "theme_color": "#EDF1EE",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "TURA — реабилитация после инсульта",
+  "short_name": "TURA",
+  "description": "Единое приложение TURA: первичная оценка, программа курса на 10 дней, модули тренировки и дерево прогресса. Астана.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F3EF",
+  "theme_color": "#0B6E6E",
+  "icons": [
+    {"src": "motion/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "motion/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "motion/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

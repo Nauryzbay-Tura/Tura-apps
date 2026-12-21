@@ -1,6 +1,6 @@
 /* TURA VOR×1 — service worker: офлайн-работа и кэш распознавания лица */
-const VERSION = 'vor1-1.3.0';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './qrcode.js', './icon-180.png', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
+const VERSION = 'vor1-1.3.0-core';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './qrcode.js', './icon-180.png', './icon-192.png', './icon-512.png', './icon-512-maskable.png', '../core/tura-core.js'];
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'storage.googleapis.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
@@ -8,7 +8,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== 'vor1-cdn').map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k.startsWith('vor1-') && k !== VERSION && k !== 'vor1-cdn').map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
